@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { DraftCover, ManualCover } from "@/components/home/manual-cover";
 import { GUIDES, IN_THE_WORKS } from "@workspace/shared";
 
 export const metadata: Metadata = {
@@ -16,41 +16,18 @@ export default function GuidesPage() {
         title="Guides from the bench."
         lead="We take the machines apart so you can see how they work, then put them back together with real numbers. No listicles, no affiliate links."
       />
-      <section aria-label="Published guides" className="mx-auto max-w-7xl px-5 pb-16 sm:px-6">
-        <ul className="grid gap-8 md:grid-cols-2">
+      {/* The same manual covers as the home, with each guide's summary, three to a row and lined
+          up with the page's header. */}
+      <section aria-label="Guides" className="mx-auto max-w-7xl overflow-x-clip px-5 pb-24 sm:px-6">
+        <ul className="flex flex-wrap gap-8 [&>li]:w-full md:[&>li]:w-[calc((100%-2rem)/2)] lg:[&>li]:w-[calc((100%-4rem)/3)]">
           {GUIDES.map((guide, index) => (
             <li key={guide.href}>
-              <Link
-                href={guide.href}
-                className={`group flex h-full flex-col justify-between gap-10 rounded-xl border-2 border-foreground p-8 shadow-hard-lg transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 motion-reduce:transform-none ${index === 0 ? "bg-primary" : "bg-panel"}`}
-              >
-                <div>
-                  <h2 className="font-wide text-3xl leading-tight font-black text-balance sm:text-4xl">
-                    {guide.title}
-                  </h2>
-                  <p className="mt-4 max-w-[52ch] text-lg text-pretty">{guide.dek}</p>
-                </div>
-                <p className="font-semibold">
-                  <span className="underline underline-offset-4 group-hover:decoration-2">
-                    Read the guide
-                  </span>
-                  <span className="text-muted-foreground"> {guide.minutes} min</span>
-                </p>
-              </Link>
+              <ManualCover no={index + 1} heading="h2" {...guide} />
             </li>
           ))}
-        </ul>
-      </section>
-      <section aria-labelledby="works-title" className="mx-auto max-w-7xl px-5 pb-24 sm:px-6">
-        <h2 id="works-title" className="text-xl font-bold">
-          On the bench right now
-        </h2>
-        <ul className="mt-4 grid gap-2 text-lg">
-          {IN_THE_WORKS.map((title) => (
-            <li key={title} className="text-muted-foreground">
-              {title}
-            </li>
-          ))}
+          <li>
+            <DraftCover titles={IN_THE_WORKS} />
+          </li>
         </ul>
       </section>
     </>
