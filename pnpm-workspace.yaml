@@ -47,6 +47,13 @@ overrides:
   # GHSA-67mh-4wv8-2f99 (moderate, dev server): esbuild < 0.25.0, pulled in by drizzle-kit 0.31 through @esbuild-kit.
   # Same esbuild drizzle-kit already uses. Remove when drizzle-kit drops @esbuild-kit (1.0).
   "@esbuild-kit/core-utils>esbuild": 0.25.12
+  # GHSA-ghv9-86vm-4v8m and two more (critical/high, command injection on Windows): cross-spawn < 7.1.1,
+  # pulled in by tooling (the shadcn CLI's execa, ESLint). The patched release, as Dependabot's #57.
+  # Remove when those packages ask for 7.1.1 or later themselves.
+  "cross-spawn@<7.1.1": 7.1.2
+  # GHSA-p4f5-76q4-ffq7 (critical, a network-exposed dev server runs code): vite 8.3.0–8.3.6, pulled in
+  # by fumadocs-mdx in the docs portal, built statically. The patched release, as Dependabot's #60.
+  "vite@>=8.3.0 <8.3.7": 8.4.4
 allowedDeprecatedVersions:
   # drizzle-kit 0.31 still depends on these deprecated loaders. Remove with the esbuild override above.
   "@esbuild-kit/core-utils": "3"
