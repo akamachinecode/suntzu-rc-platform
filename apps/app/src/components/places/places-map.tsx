@@ -105,11 +105,15 @@ export function PlacesMap({
     const bounds = new LngLatBounds();
     for (const place of places) {
       if (place.latitude == null || place.longitude == null) continue;
-      const dot = document.createElement("button");
-      dot.type = "button";
+      const dot = document.createElement("div");
+      // A pointer shortcut only: the list beside the map has every one of them, as links, for the keyboard
+      // and screen readers (docs/DECISIONS.md, 2026-12-20). Out of the tab order and the accessibility tree,
+      // so a cluster of pins isn't dozens of tab stops; the 44 px area drawn by ::before stays for thumbs.
+      dot.tabIndex = -1;
+      dot.setAttribute("aria-hidden", "true");
+      dot.title = `${place.name}${place.city ? `, ${place.city}` : ""}`;
       // A 16 px dot with a 44 px target around it, so a thumb can hit it.
-      dot.className = `relative size-4 rounded-full border-2 border-foreground before:absolute before:-inset-[14px] before:rounded-full before:content-[''] ${KIND_STYLE[place.kind]}`;
-      dot.setAttribute("aria-label", `${place.name}${place.city ? `, ${place.city}` : ""}`);
+      dot.className = `relative size-4 cursor-pointer rounded-full border-2 border-foreground before:absolute before:-inset-[14px] before:rounded-full before:content-[''] ${KIND_STYLE[place.kind]}`;
       markers.current.push(
         new Marker({ element: dot })
           .setLngLat([place.longitude, place.latitude])
@@ -122,6 +126,7 @@ export function PlacesMap({
       const you = document.createElement("div");
       you.className =
         "size-4 rounded-full border-2 border-panel bg-foreground ring-4 ring-foreground/20";
+      you.setAttribute("role", "img");
       you.setAttribute("aria-label", "This point");
       markers.current.push(new Marker({ element: you }).setLngLat(origin).addTo(instance));
     }

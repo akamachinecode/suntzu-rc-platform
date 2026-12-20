@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
-import { OUTSIDE_MAPS } from "./maps.ts";
 import { addEvent, inDays } from "./data.ts";
 import { API, APP } from "./env.ts";
 import { AN_EVENT, floridaDate, weekendDay, word } from "./public.ts";
@@ -32,17 +31,17 @@ test.describe("events.list", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Where to be, and when." }),
     ).toBeVisible();
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
     await page.getByLabel("Search events, places and clubs").fill(find);
     // Only the upcoming one: the event from three days ago is over.
     await expect(names(page)).toHaveText([event.name]);
     await expect(results(page)).toContainText("Ocala, FL");
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
 
     await results(page).getByRole("link", { name: event.name }).click();
     await expect(page).toHaveURL(`/events/${event.slug}`);
     await expect(page.getByRole("heading", { level: 1, name: event.name })).toBeVisible();
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
   });
 
   test("discipline, kind and beginners welcome narrow the list, from the page or its address", async ({
@@ -73,7 +72,7 @@ test.describe("events.list", () => {
     await page.goto(`/events?q=${find}`);
     await expect(page.getByLabel("Search events, places and clubs")).toHaveValue(find);
     await expect(names(page)).toHaveText([plane.name, cars.name, helis.name]);
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
 
     const disciplines = page.getByRole("group", { name: "Filter by discipline" });
     await disciplines.getByRole("button", { name: "Cars" }).click();
@@ -82,7 +81,7 @@ test.describe("events.list", () => {
       "true",
     );
     await expect(names(page)).toHaveText([cars.name]);
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
     await disciplines.getByRole("button", { name: "All disciplines" }).click();
 
     const kinds = page.getByRole("group", { name: "Filter by kind of event" });
@@ -130,7 +129,7 @@ test.describe("events.list", () => {
       "true",
     );
     await expect(names(page)).toHaveText([weekend.name]);
-    await expectAccessible(page, { include: OUTSIDE_MAPS });
+    await expectAccessible(page);
 
     await page.getByRole("button", { name: "This weekend" }).click();
     await expect(names(page)).toHaveText([weekend.name, later.name]);
@@ -182,7 +181,7 @@ test.describe("events.list", () => {
       await expect(
         results(page).getByRole("listitem").first().getByText("0 mi", { exact: true }),
       ).toBeVisible();
-      await expectAccessible(page, { include: OUTSIDE_MAPS });
+      await expectAccessible(page);
       expect(sent.filter((line) => /26\.78|80\.12/.test(line))).toEqual([]);
     });
   });

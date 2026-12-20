@@ -19,9 +19,6 @@
     "chromium › account.update › a name that's too long is pointed out next to the field, keeping what was typed › /me": {
       "color-contrast": 1
     },
-    "chromium › airspace.check › where I am › at a FRIA field: an FAA-recognised area, with the field and the rules to check › /places/can-i-fly-here #2": {
-      "aria-prohibited-attr": 1
-    },
     "chromium › docs.publish › a link between documents leads to the other document's page › /bits/": {
       "region": 4
     },

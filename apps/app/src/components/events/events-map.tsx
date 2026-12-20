@@ -99,12 +99,16 @@ export function EventsMap({
 
     for (const place of places) {
       if (place.latitude == null || place.longitude == null) continue;
-      const dot = document.createElement("button");
-      dot.type = "button";
+      const dot = document.createElement("div");
+      // A pointer shortcut only: the list beside the map has every one of them, as links, for the keyboard
+      // and screen readers (docs/DECISIONS.md, 2026-12-20). Out of the tab order and the accessibility tree,
+      // so a cluster of pins isn't dozens of tab stops; the 44 px area drawn by ::before stays for thumbs.
+      dot.tabIndex = -1;
+      dot.setAttribute("aria-hidden", "true");
+      dot.title = [place.name, place.city].filter(Boolean).join(", ");
       // Small dots with a 44 px target around them, so a thumb can hit them.
       dot.className =
-        "relative size-3 rounded-full border-2 border-foreground bg-panel before:absolute before:-inset-4 before:rounded-full before:content-['']";
-      dot.setAttribute("aria-label", `${place.name}, ${place.city ?? ""}`);
+        "relative size-3 cursor-pointer rounded-full border-2 border-foreground bg-panel before:absolute before:-inset-4 before:rounded-full before:content-['']";
       markers.current.push(
         new Marker({ element: dot })
           .setLngLat([place.longitude, place.latitude])
@@ -122,10 +126,12 @@ export function EventsMap({
     }
 
     for (const { event, position } of events) {
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = `relative size-6 rounded-full border-2 border-foreground shadow-hard-sm before:absolute before:-inset-2.5 before:rounded-full before:content-[''] ${DISCIPLINE_COLORS[event.discipline]}`;
-      pin.setAttribute("aria-label", `${event.name}, ${formatWhen(event)}`);
+      // A pointer shortcut, like the dots above: each event is also in the list, as a link.
+      const pin = document.createElement("div");
+      pin.tabIndex = -1;
+      pin.setAttribute("aria-hidden", "true");
+      pin.title = `${event.name}, ${formatWhen(event)}`;
+      pin.className = `relative size-6 cursor-pointer rounded-full border-2 border-foreground shadow-hard-sm before:absolute before:-inset-2.5 before:rounded-full before:content-[''] ${DISCIPLINE_COLORS[event.discipline]}`;
       markers.current.push(
         new Marker({ element: pin })
           .setLngLat(position)
@@ -147,6 +153,7 @@ export function EventsMap({
       const you = document.createElement("div");
       you.className =
         "size-4 rounded-full border-2 border-panel bg-foreground ring-4 ring-foreground/20";
+      you.setAttribute("role", "img");
       you.setAttribute("aria-label", "You are here");
       markers.current.push(new Marker({ element: you }).setLngLat(origin).addTo(instance));
       bounds.extend(origin);

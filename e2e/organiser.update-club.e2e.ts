@@ -3,6 +3,7 @@ import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser } from "./data.ts";
 import { API } from "./env.ts";
 import { expectStatus, newMember, signedInOrganiser } from "./organisers.ts";
+import { whenHydrated } from "./forms.ts";
 import { FROM_APP } from "./people.ts";
 
 // docs/bits/organiser.update-club.md: a verified organiser keeps the club's page current in "The
@@ -29,6 +30,7 @@ test.describe("organiser.update-club", () => {
     const website = `https://www.sarasotasilentflyers.com/about-${Date.now().toString(36)}`;
     await page.goto(`/organise/${CLUB}`);
     const form = page.getByRole("region", { name: "The club's page" });
+    await whenHydrated(form.getByLabel("About the club, in a line or two"));
     await form.getByLabel("About the club, in a line or two").fill(summary);
     await form.getByLabel("Website").fill(website);
     const flies = form.getByRole("group", { name: "What you fly or drive" });
@@ -81,6 +83,7 @@ test.describe("organiser.update-club", () => {
     const summary = `Not saved (${Date.now().toString(36)}).`;
     await page.goto(`/organise/${CLUB}`);
     const form = page.getByRole("region", { name: "The club's page" });
+    await whenHydrated(form.getByLabel("About the club, in a line or two"));
     await form.getByLabel("About the club, in a line or two").fill(summary);
     await form.getByLabel("Website").fill("ftp://sarasotasilentflyers.com");
     await form.getByRole("button", { name: "Save", exact: true }).click();
