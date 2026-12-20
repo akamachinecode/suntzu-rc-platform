@@ -6,7 +6,9 @@
 //                          ITACA-UPGRADE.md exists), in the upgrade's own pull request.
 //   pnpm baseline:prune    removes what has been fixed. Any time; it never adds anything.
 //
-// Two lists, both reviewed by Itaca engineering (.github/CODEOWNERS):
+// Three lists, all reviewed by Itaca engineering (.github/CODEOWNERS):
+//   - e2e/bits-baseline.json: bits tested by hand (`manual:`), or with a screen but no browser test or
+//     no accessibility check in it, and API routes without `@Bit()`. e2e/check-bits.ts reads it.
 //   - eslint-suppressions.json (next to each eslint config): ESLint's own bulk suppressions.
 //   - e2e/a11y-baseline.json: accessibility problems per page (axe) and theme colour pairs that don't
 //     reach the contrast minimum. `expectAccessible` (e2e/a11y.ts) and e2e/contrast.test.ts read it.
@@ -74,8 +76,79 @@ function eslintDirs(dir = root, depth = 0): string[] {
   return out;
 }
 
-// 1. ESLint, with its bulk suppressions (https://eslint.org/docs/latest/use/suppressions).
+// 1. Bits: each bit's worst known problem, and the API routes without @Bit(). A bit can move down
+// this list (from `manual:` to a test without a browser) but never up, and a bit doc without a
+// "Screen:" line can't be recorded.
+const BIT_KINDS = ["manual", "no-browser-test", "no-a11y-check"];
+const BITS_ABOUT =
+  'Bits that had no end-to-end test with an accessibility check, and API routes that named no bit, before `pnpm check:bits` asked for them. Fix them and run `pnpm baseline:prune`; never add to this file by hand. See docs/bits/README.md, "Known problems".';
+const bitsFile = path.join(import.meta.dirname, "bits-baseline.json");
+const bitsObserved = path.join(tmpdir(), `bits-observed-${process.pid}.json`);
+rmSync(bitsObserved, { force: true });
+if (
+  run("node", [path.join(import.meta.dirname, "check-bits.ts")], root, {
+    BITS_BASELINE: mode,
+    BITS_OBSERVED: bitsObserved,
+  }) !== 0
+) {
+  console.error(
+    "\npnpm check:bits fails for reasons other than known problems (they can't be recorded). Fix them first: no list was changed.",
+  );
+  process.exit(1);
+}
+type BitsList = { bits?: Record<string, string>; routes?: string[] };
+const observedBits = JSON.parse(readFileSync(bitsObserved, "utf8")) as BitsList;
+rmSync(bitsObserved, { force: true });
+const bitsNow = observedBits.bits ?? {};
+const routesNow = observedBits.routes ?? [];
+const listBefore = existsSync(bitsFile)
+  ? (JSON.parse(readFileSync(bitsFile, "utf8")) as BitsList)
+  : {};
+const bitsBefore = listBefore.bits ?? {};
+const routesBefore = listBefore.routes ?? [];
+const worse = (a: string | undefined, b: string | undefined) =>
+  (a ? BIT_KINDS.length - BIT_KINDS.indexOf(a) : 0) >
+  (b ? BIT_KINDS.length - BIT_KINDS.indexOf(b) : 0);
+let bitsAfter: Record<string, string>;
+const bitsAdded: string[] = [];
+let routesAfter: string[];
+if (mode === "record") {
+  bitsAfter = bitsNow;
+  routesAfter = routesNow;
+} else {
+  bitsAfter = {};
+  for (const [id, kind] of Object.entries(bitsBefore))
+    if (bitsNow[id]) bitsAfter[id] = worse(bitsNow[id], kind) ? kind : bitsNow[id];
+  for (const [id, kind] of Object.entries(bitsNow))
+    if (worse(kind, bitsBefore[id])) bitsAdded.push(`${id}: ${kind}`);
+  routesAfter = routesBefore.filter((route) => routesNow.includes(route));
+  for (const route of routesNow)
+    if (!routesBefore.includes(route)) bitsAdded.push(`${route}: no @Bit()`);
+}
+bitsAfter = sortKeys(bitsAfter);
+routesAfter = [...new Set(routesAfter)].sort();
+const bitsCount = (bits: Record<string, string>, routes: string[]) =>
+  Object.keys(bits).length + routes.length;
+if (bitsCount(bitsAfter, routesAfter)) {
+  const written = {
+    about: BITS_ABOUT,
+    ...(Object.keys(bitsAfter).length ? { bits: bitsAfter } : {}),
+    ...(routesAfter.length ? { routes: routesAfter } : {}),
+  };
+  writeFileSync(bitsFile, `${JSON.stringify(written, null, 2)}\n`);
+} else rmSync(bitsFile, { force: true });
+console.log(
+  `\nKnown problems in bits and routes: ${bitsCount(bitsBefore, routesBefore)} → ${bitsCount(bitsAfter, routesAfter)} (e2e/bits-baseline.json${bitsCount(bitsAfter, routesAfter) ? "" : " removed"}).`,
+);
 let failed = false;
+if (bitsAdded.length) {
+  console.error(
+    `\nNew problems in bits, not recorded (fix them; pnpm check:bits shows how):\n${bitsAdded.map((a) => `  - ${a}`).join("\n")}`,
+  );
+  failed = true;
+}
+
+// 2. ESLint, with its bulk suppressions (https://eslint.org/docs/latest/use/suppressions).
 for (const dir of eslintDirs()) {
   const suppressions = path.join(dir, "eslint-suppressions.json");
   if (mode === "record") rmSync(suppressions, { force: true });
@@ -94,7 +167,7 @@ for (const dir of eslintDirs()) {
     rmSync(suppressions);
 }
 
-// 2. Accessibility: the theme's contrast (unit test) and every page and state the end-to-end tests check.
+// 3. Accessibility: the theme's contrast (unit test) and every page and state the end-to-end tests check.
 const observed = path.join(tmpdir(), `a11y-observed-${process.pid}.jsonl`);
 rmSync(observed, { force: true });
 const env = { A11Y_BASELINE: mode, A11Y_OBSERVED: observed };

@@ -1,12 +1,17 @@
 {
   "name": "SunTzu RC",
   "stack": "app-platform",
-  "version": "0.7.0",
+  "version": "0.16.0",
   "deploy": "terraform",
   "domain": "suntzurc.com",
   "awsRegion": "us-east-2",
+  "notion": { "workspace": "", "page": "" },
   "github": "akamachinecode/suntzu-rc-platform",
   "createdWith": "create-itaca@0.1.0",
   "createdAt": "2026-10-20",
-  "exampleOf": "create-itaca@0.7.0 (app-platform stack, terraform deploy)"
+  "exampleOf": "create-itaca@0.16.0 (app-platform stack, terraform deploy)",
+  "pipeline": {
+    "blocking": ["chromium"],
+    "compose": true
+  }
 }

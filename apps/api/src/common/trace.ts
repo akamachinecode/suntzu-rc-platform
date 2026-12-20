@@ -1,19 +1,17 @@
 import { randomUUID } from "node:crypto";
 import {
   type ArgumentsHost,
-  type CallHandler,
+  type CanActivate,
   Catch,
   type ExecutionContext,
   HttpException,
   Injectable,
   Logger,
-  type NestInterceptor,
   SetMetadata,
 } from "@nestjs/common";
 import { BaseExceptionFilter, Reflector } from "@nestjs/core";
 import { isSpanContextValid, type Span, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { NextFunction, Request, Response } from "express";
-import type { Observable } from "rxjs";
 
 const BIT = "itaca:bit";
 const SAFE_ID = /^[\w-]{1,128}$/;
@@ -72,19 +70,24 @@ function authBit(path: string): string | undefined {
   return match ? `auth.${match[1]}` : undefined;
 }
 
-/** Hands the route's @Bit() name to traceRequests (log line) and to the request's trace. */
+/**
+ * Hands the route's @Bit() name to traceRequests (log line) and to the request's trace. It's a guard
+ * that always lets the request through, registered before every other guard (app.ts), so a request
+ * that sign-in refuses (401) is logged with its bit too: interceptors only run once every guard has
+ * said yes.
+ */
 @Injectable()
-export class BitInterceptor implements NestInterceptor {
+export class BitGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+  canActivate(context: ExecutionContext): boolean {
     const bit = this.reflector.get<string | undefined>(BIT, context.getHandler());
     if (bit) {
       const res = context.switchToHttp().getResponse<Response>();
       res.locals.bit = bit;
       (res.locals.span as Span | undefined)?.setAttribute("itaca.bit", bit);
     }
-    return next.handle();
+    return true;
   }
 }
 

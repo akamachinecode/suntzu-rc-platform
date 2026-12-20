@@ -2,6 +2,7 @@
 
 - **Trigger:** `GET /people/{target}/{id}` on the API. No screen calls it yet: the event and club pages show their counts ("2 going · 5 following") from `events.get` and `hosts.get`.
 - **Who:** anyone, without signing in (`@Public()`).
+- **Screen:** none — API only (`GET /people/{target}/{id}`): no page calls it yet
 - **Path:** caller → `MembersController.people` → `MembersService.people` (`apps/api/src/members/`).
 - **Data:** counts rows in `follows` and, for events, `rsvps`. Writes nothing.
 - **Rules:** numbers only, never who: the answer is `{ following, going }` and nothing else. `going` only counts for events (0 for clubs, places and disciplines); going also follows, so it counts in both. The target is a public slug (or a discipline's name); unknown or unpublished → 404, an unknown kind → 400. Cached for a minute (`Cache-Control: public, max-age=60`).

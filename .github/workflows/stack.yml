@@ -17,7 +17,7 @@ permissions:
 jobs:
   check:
     name: Newer stack version
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,7 +65,7 @@ jobs:
 
           **How to upgrade** (an Itaca engineer, or an agent with Itaca engineering reviewing):
 
-          - With Claude Code: \`/upgrade\`.
+          - With Claude Code: \`/migrate\`.
           - By hand: on an up-to-date \`main\` with nothing pending, \`pnpm create itaca@$LATEST upgrade\`, then follow \`ITACA-UPGRADE.md\`.
 
           It's delivered in a pull request that only does the upgrade. See \`AGENTS.md\`, "Staying on the standard".

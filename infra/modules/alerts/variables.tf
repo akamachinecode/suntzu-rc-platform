@@ -38,3 +38,9 @@ variable "monthly_budget" {
   type        = number
   default     = null
 }
+
+variable "permissions_boundary" {
+  description = "ARN of the permissions boundary on this module's roles: staging's (infra/boundary.tf) in every stage but production, where it's null."
+  type        = string
+  default     = null
+}

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";

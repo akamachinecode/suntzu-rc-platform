@@ -71,6 +71,13 @@
       "when": 1793276587392,
       "tag": "0009_search_misses",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797802864638,
+      "tag": "0010_search_words_refresh",
+      "breakpoints": true
     }
   ]
 }

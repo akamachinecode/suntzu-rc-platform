@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
+import { OUTSIDE_MAPS } from "./maps.ts";
 import { addEvent, inDays } from "./data.ts";
 import { API } from "./env.ts";
 import { AN_EVENT, editEvent, floridaDate, vevent, word } from "./public.ts";
@@ -16,7 +17,7 @@ test.describe("events.calendar", () => {
     const subscribe = page.getByRole("region", { name: "Put the calendar in your phone" });
     const apple = subscribe.getByRole("link", { name: "Apple or Outlook" });
     await expect(apple).toHaveAttribute("href", /^webcal:\/\/[^/]+\/events\/calendar\.ics$/);
-    await expectAccessible(page);
+    await expectAccessible(page, { include: OUTSIDE_MAPS });
 
     await subscribe.getByLabel("Which events").selectOption({ label: "Cars" });
     await expect(apple).toHaveAttribute(

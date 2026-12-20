@@ -2,6 +2,7 @@
 
 - **Trigger:** `pnpm engine [source…]` (a schedule once deployed). With no names it reads every `active` source; a named `candidate` can be tried; `blocked` sources are never read.
 - **Who:** the crew, from the command line.
+- **Screen:** none — a command (`pnpm engine`) and the scheduled `engine` job
 - **Path:** `apps/api/src/engine.ts` → `events/engine/run.ts` → `fetcher.ts` (robots.txt with Crawl-delay and Request-rate, 2 s per site at least, conditional requests, bot walls reported) → a reader → PostgreSQL. Readers, by the source's `adapter` and `config.platform`:
   - `ics` → `ics.ts`: iCalendar feeds (Google Calendar, WordPress `?ical=1`).
   - `json-ld` → `json-ld.ts`: schema.org events in pages, alone, in `@graph` or in an `ItemList` (Wix Events, RCSignup's state pages); `followLinks` reads each event page.

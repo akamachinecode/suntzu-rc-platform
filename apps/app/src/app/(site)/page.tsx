@@ -125,7 +125,7 @@ export default function HomePage() {
             className={`scroll-mt-[var(--header)] ${d.tone}`}
           >
             <DriftWord className="pt-10">{d.word}</DriftWord>
-            <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 pt-6 pb-20 sm:px-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.45fr)] md:gap-10">
+            <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-6 px-5 pt-6 pb-20 sm:px-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.45fr)] md:gap-10">
               <div>
                 <h3 id={`${d.id}-title`} className="font-wide text-3xl font-black sm:text-4xl">
                   {d.title}
@@ -140,7 +140,8 @@ export default function HomePage() {
                   ))}
                 </ul>
                 <p className="mt-9">
-                  <Button asChild size="lg" variant="outline">
+                  {/* The label wraps on the narrowest screens instead of pushing the page sideways. */}
+                  <Button asChild size="lg" variant="outline" className="whitespace-normal">
                     <Link href={d.guide.href}>Read: {d.guide.label}</Link>
                   </Button>
                 </p>

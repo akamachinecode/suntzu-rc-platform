@@ -1,5 +1,6 @@
-// Where browsers report what the Content-Security-Policy would have blocked (report-only for now,
-// spec 0010): one JSON log line per report, `level: "warn"` so the error alarm doesn't count them.
+// Where browsers report what the Content-Security-Policy blocked (enforced since create-itaca 0.16.0,
+// set by src/proxy.ts; spec 0010 started it in report-only): one JSON log line per report,
+// `level: "warn"` so the error alarm doesn't count them.
 // Logs Insights: filter msg = "csp-violation" | stats count(*) by directive, blocked.
 // Only what's needed to fix the policy is kept: the directive, the blocked origin (or "inline",
 // "eval"), the page's path. No full URLs, no code samples, no IP address.

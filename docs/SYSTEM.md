@@ -2,6 +2,8 @@
 
 What runs where, and how the pieces connect. Keep it current: a change to a piece, an integration or an environment updates this file in the same pull request.
 
+To see it: `pnpm docs:architecture`, then open `docs/architecture/index.html`, an interactive diagram made from the project's files, with both stages and the sizes Terraform sets. What the project adds beyond the stack goes in `docs/architecture/views.json` (`docs/architecture/README.md`).
+
 ## Pieces
 
 | Piece         | What                                                                                                                           | Code                                       | URL                                                                  |
@@ -47,9 +49,21 @@ Every API request gets a trace ID (`x-request-id`, or Cloudflare's `cf-ray`), re
 | FAA open data        | Recognised areas, fixed sites, airports, airspace (public, no key)                                                                 | `apps/api/src/places/census/`          |
 | US Census Bureau     | ZIP code centres (Gazetteer ZCTA file, public, no key)                                                                             | `apps/api/src/places/census/`          |
 
+Add a row for every external service the project uses (email, payments, analytics, APIs), with the environment variable names it needs and how it's tried locally and on staging: its sandbox, its stand-in, or why it can't be (`AGENTS.md`, golden rule 12).
+
+How each one is tried today:
+
+- **Amazon SES:** locally, emails are printed in the API's console (`MAIL_TRANSPORT=log`); the end-to-end tests read them from files (`MAIL_TRANSPORT=file`). Staging sends through SES, which delivers only to verified addresses while the account is in SES's sandbox.
+- **Amazon Bedrock:** off unless `BEDROCK_MODEL_ID` is set; without it, pasted text goes to the crew's inbox.
+- **Google and Turnstile:** off locally unless their keys are set; Turnstile is checked in the deployed stages.
+- **The public registers and organisers' websites:** the tests never call the internet; the engine and the census are proved by their unit tests on saved pages.
+
+<!-- TODO(upgrade): confirm the SES line once each stage sends from its own notifications subdomain (0.16.0). -->
+
 ## Environments
 
-| Environment | URL                                                              | Deployed from                          |
-| ----------- | ---------------------------------------------------------------- | -------------------------------------- |
-| Local       | http://localhost:3000 and :3001 (`README.md`), docs portal :3002 | `pnpm dev`                             |
-| Production  | https://www.suntzurc.com (not deployed yet)                      | `main`, see [`DEPLOY.md`](./DEPLOY.md) |
+| Environment | URL                                                                                                       | Deployed from                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Local       | http://localhost:3000 and :3001 (`README.md`), docs portal :3002                                          | `pnpm dev`                                                                        |
+| Staging     | https://www-staging.suntzurc.com (API https://api-staging.suntzurc.com), private behind Cloudflare Access | `main`, plus the pull requests labelled `staging`, see [`DEPLOY.md`](./DEPLOY.md) |
+| Production  | https://www.suntzurc.com (not deployed yet)                                                               | `main`, when a person publishes it, see [`DEPLOY.md`](./DEPLOY.md)                |

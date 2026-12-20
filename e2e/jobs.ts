@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { type APIRequestContext, expect, type PlaywrightWorkerArgs } from "@playwright/test";
 import { crewApi } from "./data.ts";
-import { API, DATABASE_URL } from "./env.ts";
+import { API, DATABASE_ADMIN_URL, DATABASE_URL, DB_PROJECT } from "./env.ts";
 import { FROM_APP, newEmail, signIn } from "./people.ts";
 
 // Helpers for the tests of the scheduled jobs (notify, seed): members and crew edits through the
@@ -103,8 +103,12 @@ export function emailDates(start: string, end?: string | null): string {
 export const E2E_DATABASE = new URL(process.env.E2E_DATABASE_URL ?? DATABASE_URL).pathname.slice(1);
 
 /** The tests' database URL with another database name (for a database of a test's own). */
-export function databaseUrl(name: string): string {
-  const url = new URL(process.env.E2E_DATABASE_URL ?? DATABASE_URL);
+export function databaseUrl(name: string, as: "app" | "owner" = "app"): string {
+  const url = new URL(
+    as === "owner"
+      ? (process.env.E2E_DATABASE_ADMIN_URL ?? DATABASE_ADMIN_URL)
+      : (process.env.E2E_DATABASE_URL ?? DATABASE_URL),
+  );
   url.pathname = `/${name}`;
   return url.toString();
 }
@@ -115,6 +119,8 @@ export function psql(database: string, sql: string): string {
     "docker",
     [
       "compose",
+      "-p",
+      DB_PROJECT,
       "exec",
       "-T",
       "db",
@@ -145,6 +151,7 @@ export function runScript(script: "migrate" | "seed", database: string): string 
       ...process.env,
       NODE_ENV: "test",
       DATABASE_URL: databaseUrl(database),
+      DATABASE_ADMIN_URL: databaseUrl(database, "owner"),
       BETTER_AUTH_SECRET: "end-to-end-tests-only-secret-0123456789",
       OTEL_SDK_DISABLED: "true",
     },

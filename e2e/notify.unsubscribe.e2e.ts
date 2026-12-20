@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 import { addEvent, crewApi, inDays, runJob } from "./data.ts";
@@ -46,7 +46,7 @@ test.describe("notify.unsubscribe", () => {
     expect(new URL(link).searchParams.get("what")).toBe("alerts");
 
     // Opened from the mail app, in a browser that isn't signed in.
-    const visitor = await browser.newPage();
+    const visitor = await (await browser.newContext()).newPage();
     await visitor.goto(link);
     await expect(visitor.getByRole("heading", { level: 1, name: "Fewer emails." })).toBeVisible();
     const stop = visitor.getByRole("button", { name: "Stop change alerts" });

@@ -1,11 +1,6 @@
----
-name: upgrade
-description: Brings the project to a newer version of the Itaca stack (create-itaca) while keeping everything the project changed - runs the upgrade, resolves what it reports, records known problems, proves it and delivers it in its own pull request. Use when an "Itaca stack … is available" issue appears, or for "upgrade the stack", "update to the latest Itaca templates" ("actualiza el stack", "pon el proyecto al día").
----
+# Migrate to a newer version of the Itaca stack
 
-# Upgrade
-
-The project gets what the Itaca stack improved since its version (`itaca.json`), and keeps everything it changed itself. An upgrade touches the checks, CI and the agents' instructions, so Itaca engineering reviews it. If the person isn't an engineer, say so before you start.
+The project gets what the Itaca stack improved since its version (`itaca.json`), and keeps everything it changed itself. A new version touches the checks, CI and the agents' instructions, so Itaca engineering reviews it. If the person isn't an engineer, say so before you start.
 
 1. **Start clean.** `git switch main && git pull`, and `git status` shows nothing pending. Take the version from the issue (or `npm view create-itaca version`) and create the branch `chore/itaca-stack-<version>`.
 2. **See it first.** `pnpm create itaca@<version> upgrade --dry-run` lists what would change. Always name the exact version: right after a release, `@latest` can still give the previous one.
@@ -19,8 +14,6 @@ The project gets what the Itaca stack improved since its version (`itaca.json`),
    - A check that already existed fails: the upgrade broke something, most likely a conflict resolved wrong. Fix it.
    - Never weaken a check, edit the known problems lists by hand or skip a test. Three rounds, then stop (`AGENTS.md`).
 6. **Record it** in `docs/DECISIONS.md`: from which version to which, what was resolved and how, how many known problems were recorded and the plan to work through them.
-7. **Prove it and deliver it.** `/verify` (open the screens the upgrade touched, with the mouse and with the keyboard only), then `/ship`: a pull request titled `chore: Itaca stack <from> → <to>` that does nothing else. Its description has the summary and the decisions from `ITACA-UPGRADE.md`, the known problems recorded and what couldn't be checked. Delete `ITACA-UPGRADE.md` in it, and ask Itaca engineering to review.
+7. **Prove it and deliver it.** `/verify` (open the screens the upgrade touched, with the mouse and with the keyboard only), then the pull request (`AGENTS.md`, "Git & GitHub"), titled `chore: Itaca stack <from> → <to>`, that does nothing else. Its description has the summary and the decisions from `ITACA-UPGRADE.md`, the known problems recorded and what couldn't be checked. Delete `ITACA-UPGRADE.md` in it, and ask Itaca engineering to review. Once it's merged, `/status` records the new stack version on the project's page in Itaca's Notion (it skips in one line if `itaca.json` has no Notion page).
 
 Never upgrade with pending changes, add a feature to the upgrade's pull request, push to `main` or merge.
-
-Itaca Technologies, on the update model of Copier and the "ratchet" of ESLint's bulk suppressions. See `../CREDITS.md`.

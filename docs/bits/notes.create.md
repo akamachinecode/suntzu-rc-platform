@@ -4,6 +4,7 @@ Example bit that ships with the template: copy its shape for real features, then
 
 - **Trigger:** a signed-in user submits the form on `/notes`.
 - **Who:** signed-in users.
+- **Screen:** `/notes`
 - **Path:** `apps/app/src/app/(app)/notes/note-form.tsx` → Server Action `createNote` (`apps/app/src/app/(app)/notes/actions.ts`, validates with `noteInput` from `@workspace/shared`) → `getApi()` → `POST /notes` → `AuthGuard` → `ZodPipe(noteInput)` → `NotesService.create` → PostgreSQL → the page refreshes.
 - **Data:** writes one row in `notes` with `owner_id` set to the caller.
 - **Rules:** title required (up to 120 characters), body up to 5000; the owner always comes from the session, never from the request.

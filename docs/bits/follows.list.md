@@ -2,6 +2,7 @@
 
 - **Trigger:** a signed-in member opens `/me` (together with `account.get`).
 - **Who:** signed-in members, each only their own.
+- **Screen:** `/me`
 - **Path:** `apps/app/src/app/(app)/me/page.tsx` → `getApi()` → `GET /me/following` → `MembersController.following` → `MembersService.following` (`apps/api/src/members/`). The page shows it in "Where you're going" (event cards) and "What you follow" (one row per thing, with the ✕ that stops following it, `follows.toggle`).
 - **Data:** reads the caller's `follows` and `rsvps`, and the `events` (with their place and host), `hosts` and `places` they point to.
 - **Rules:** scoped to the caller. Events only while published and not over (last day today or later, Florida time), soonest first. Going also follows, so an event the member goes to is in both lists. A discipline is listed by its label ("Helicopters") as "Every event".

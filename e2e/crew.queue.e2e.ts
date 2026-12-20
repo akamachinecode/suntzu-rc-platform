@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
@@ -46,7 +46,7 @@ test.describe("crew.queue", () => {
       review.getByText("The flyer says two days later. — Seen at https://example.com/queue-post"),
     ).toBeVisible();
     // What we publish today, and the proposal with dates and links as words.
-    const today = review.getByRole("region", { name: "What we publish" });
+    const today = review.getByRole("group", { name: "What we publish" });
     await expect(today.getByText("Published today")).toBeVisible();
     await expect(today.getByText("Proposed change")).toBeVisible();
     const longDate = new Intl.DateTimeFormat("en-US", {

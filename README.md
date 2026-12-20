@@ -121,19 +121,18 @@ pnpm dev
 
 Open this folder in Claude Code, Cursor, GitHub Copilot or Codex: they read [`AGENTS.md`](./AGENTS.md) automatically. Describe what you need in business terms and the agent follows the standard, suggesting the right way of working for each request:
 
-| Skill       | Use it to…                                                        |
-| ----------- | ----------------------------------------------------------------- |
-| `/guide`    | See what you can ask for and where to start                       |
-| `/plan`     | Plan something new before building it (questions → spec → slices) |
-| `/fix`      | Fix something that's broken, with proof                           |
-| `/verify`   | Prove a change works before it's committed: checks, tests, use it |
-| `/security` | Check a change or the project against a security checklist        |
-| `/document` | Document the project or a part of it                              |
-| `/ship`     | Deliver a finished change as a pull request, ready for review     |
-| `/takeover` | Pick up someone else's unfinished work                            |
-| `/upgrade`  | Bring the project to the latest Itaca stack, keeping its changes  |
+| Skill         | Use it to…                                                                        |
+| ------------- | --------------------------------------------------------------------------------- |
+| `/plan`       | Plan something new before building it (questions → spec → slices)                 |
+| `/build-spec` | Build an approved spec on its own, start to finish, up to a review                |
+| `/fix`        | Fix something that's broken, with proof                                           |
+| `/verify`     | Prove a change works: the checks, its tests, and the app used like a person would |
+| `/security`   | Check a change against the security checklist, with a verdict                     |
+| `/migrate`    | Move an old site or app onto the project, or take a new Itaca stack version       |
+| `/coe-docs`   | Upload a manual or a proposal to Ulises's CoE, named and versioned                |
+| `/status`     | After a milestone, show the project's state on its page in Itaca's Notion         |
 
-### Reference project for `create-itaca@0.5.1`
+### Reference project for `create-itaca@0.16.0`
 
 SunTzu RC is the reference project for the `app-platform` stack with the `terraform` deploy target: a real product built entirely inside the Itaca standard.
 
@@ -159,7 +158,8 @@ Everything is also one website with search: the **[SunTzu RC docs portal](https:
 - [`docs/bits/`](./docs/bits/README.md) — the catalog of bits: each piece of behaviour, end to end
 - [`docs/specs/`](./docs/specs/README.md) — specifications of features, written with `/plan`
 - [`docs/OPERATIONS.md`](./docs/OPERATIONS.md) — running, deploying, rolling back, access and backups
-- [`docs/DEPLOY.md`](./docs/DEPLOY.md), [`docs/CLOUDFLARE.md`](./docs/CLOUDFLARE.md), [`docs/GITHUB.md`](./docs/GITHUB.md) — hosting, domain and repository setup
+- [`docs/DEPLOY.md`](./docs/DEPLOY.md) — how a change reaches production: staging, the Publish button, rollbacks
+- [`docs/CLOUDFLARE.md`](./docs/CLOUDFLARE.md), [`docs/GITHUB.md`](./docs/GITHUB.md) — domain and repository setup
 - [`docs/DECISIONS.md`](./docs/DECISIONS.md) — why things are the way they are
 - [`AGENTS.md`](./AGENTS.md) — rules and recipes for AI agents (and humans)
 

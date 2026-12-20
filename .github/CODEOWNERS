@@ -15,4 +15,6 @@
 /pnpm-workspace.yaml @akamachinecode
 /.semgrepignore      @akamachinecode
 /e2e/a11y-baseline.json   @akamachinecode
+/e2e/bits-baseline.json   @akamachinecode
+/e2e/privacy.ts           @akamachinecode
 eslint-suppressions.json  @akamachinecode

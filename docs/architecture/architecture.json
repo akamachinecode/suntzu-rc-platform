@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "suntzu-rc-platform: architecture",
+    "subtitle": "app-platform on the terraform target · AWS us-east-2 · made from the project's files by pnpm docs:architecture",
+    "output": "index.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1500,
+      980
+    ],
+    "views": [
+      {
+        "id": "visit",
+        "label": "A visit",
+        "focus": [
+          "visitors",
+          "cloudflare",
+          "alb",
+          "app"
+        ],
+        "note": "The bare domain redirects to www, where the Next.js app serves both the public pages and the signed-in ones."
+      },
+      {
+        "id": "sign-in",
+        "label": "Signing in",
+        "focus": [
+          "visitors",
+          "cloudflare",
+          "alb",
+          "app",
+          "api",
+          "database"
+        ],
+        "note": "The API runs Better Auth: accounts and sessions in PostgreSQL, with a cookie on the app's domain."
+      },
+      {
+        "id": "api",
+        "label": "A request to the API",
+        "focus": [
+          "app",
+          "alb",
+          "api",
+          "database",
+          "ssm"
+        ],
+        "note": "The app calls the API with its typed client (OpenAPI). The API checks who asks, then reads PostgreSQL as app_runtime."
+      },
+      {
+        "id": "deploy",
+        "label": "A deploy (staging, then production)",
+        "focus": [
+          "github",
+          "ecr",
+          "migrate",
+          "api",
+          "app",
+          "database"
+        ],
+        "note": "Merging deploys staging: images to ECR, terraform apply, migrate before the new API. Publish sends main to production."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "visitors",
+      "type": "external",
+      "label": "Visitors",
+      "sublabel": "www.suntzurc.com",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "type": "security",
+      "label": "Cloudflare",
+      "sublabel": "DNS · TLS · WAF · cache",
+      "brand": "cloudflare",
+      "pos": [
+        340,
+        60
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "alb",
+      "type": "cloud",
+      "label": "Load balancer",
+      "sublabel": "Cloudflare's addresses only",
+      "pos": [
+        640,
+        60
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "App · Next.js",
+      "sublabel": "Fargate · 0.5 vCPU, 1 GB · 1 task",
+      "brand": "next-js",
+      "pos": [
+        940,
+        60
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API · NestJS",
+      "sublabel": "Fargate · 0.25 vCPU, 1 GB · 1 task",
+      "brand": "node-js",
+      "pos": [
+        940,
+        260
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "database",
+      "type": "database",
+      "label": "PostgreSQL · RDS",
+      "sublabel": "db.t4g.micro · 7-day backups · 1 AZ",
+      "brand": "postgresql",
+      "pos": [
+        1240,
+        260
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "ssm",
+      "type": "security",
+      "label": "Parameter Store",
+      "sublabel": "secrets (SSM)",
+      "pos": [
+        940,
+        460
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "migrate",
+      "type": "backend",
+      "label": "migrate",
+      "sublabel": "runs first, as the owner",
+      "pos": [
+        1240,
+        460
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "label": "GitHub Actions",
+      "sublabel": "deploy.yml",
+      "brand": "github-actions",
+      "pos": [
+        40,
+        660
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "ecr",
+      "type": "cloud",
+      "label": "ECR",
+      "sublabel": "the images",
+      "pos": [
+        640,
+        660
+      ],
+      "size": [
+        220,
+        80
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "AWS us-east-2 · the client's account",
+      "wraps": [
+        "alb",
+        "app",
+        "api",
+        "database",
+        "ssm",
+        "migrate",
+        "ecr"
+      ],
+      "pad": 26
+    }
+  ],
+  "connections": [
+    {
+      "id": "visitors-cloudflare",
+      "from": "visitors",
+      "to": "cloudflare",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cloudflare-alb",
+      "from": "cloudflare",
+      "to": "alb",
+      "label": "origin lock",
+      "variant": "security"
+    },
+    {
+      "id": "alb-app",
+      "from": "alb",
+      "to": "app",
+      "label": "HTTP"
+    },
+    {
+      "id": "alb-api",
+      "from": "alb",
+      "to": "api",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "app-api",
+      "from": "app",
+      "to": "api",
+      "variant": "dashed"
+    },
+    {
+      "id": "api-database",
+      "from": "api",
+      "to": "database",
+      "label": "app_runtime"
+    },
+    {
+      "id": "ssm-api",
+      "from": "ssm",
+      "to": "api",
+      "label": "secrets",
+      "variant": "dashed"
+    },
+    {
+      "id": "ssm-migrate",
+      "from": "ssm",
+      "to": "migrate",
+      "label": "owner's password",
+      "variant": "dashed"
+    },
+    {
+      "id": "migrate-database",
+      "from": "migrate",
+      "to": "database",
+      "label": "migrations",
+      "variant": "dashed"
+    },
+    {
+      "id": "github-ecr",
+      "from": "github",
+      "to": "ecr",
+      "label": "image"
+    },
+    {
+      "id": "ecr-migrate",
+      "from": "ecr",
+      "to": "migrate",
+      "label": "pull",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Stages",
+      "items": [
+        "Production: app https://www.suntzurc.com, API https://api.suntzurc.com",
+        "Staging: app https://www-staging.suntzurc.com, API https://api-staging.suntzurc.com, behind Cloudflare Access (an API keeps its own sign-in)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Alarms and traces",
+      "items": [
+        "Alarms by email (and Slack or Teams) through SNS, each with its runbook in docs/OPERATIONS.md",
+        "Uptime: Route 53 opens each address every 30 seconds, through Cloudflare",
+        "Traces: OpenTelemetry, through a collector, to CloudWatch"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "What Cloudflare caches",
+      "items": [
+        "The app's hashed files (/_next/static): by extension",
+        "Resized pictures (/_next/image): a day, WebP requests only, by a cache rule set by hand",
+        "The app's pages: never, the app renders them",
+        "Tiered Cache: on, from Terraform (infra/cache.tf)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Data",
+      "items": [
+        "Storage: 20 GB, growing to 100 GB, encrypted; backups kept 7 days",
+        "The app connects as app_runtime: rows only",
+        "migrate holds the owner's credentials, and nothing else does",
+        "One AWS account per client"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Also in infra/",
+      "items": [
+        "Email: Amazon SES (infra/email.tf)",
+        "Scheduled jobs: EventBridge (infra/jobs.tf)",
+        "Files: S3 (infra/storage.tf)"
+      ]
+    }
+  ]
+}

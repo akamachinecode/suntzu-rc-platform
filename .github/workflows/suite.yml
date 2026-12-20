@@ -1,0 +1,338 @@
+name: Release suite
+
+# Tests the whole of main, on the exact commit a publish takes: the checks, and every end-to-end test in
+# Chromium, Firefox and WebKit, one job each. Production only gets a commit this suite passed on. It runs:
+#
+# - Every night, at a time taken from the project's name, so the projects don't all start at once. A night
+#   when main's commit already has a green run ends after "Suite: plan".
+# - From Publish, when main's commit has no green run yet.
+# - By hand, on main: Actions → Release suite → Run workflow.
+#
+# Which browsers stop a publish is `pipeline.blocking` in itaca.json; Chromium always does. A failure in
+# another browser leaves the run green: it's written in the run's summary and in the issue "The nightly
+# suite failed on main".
+#
+# The runner: as in ci.yml (RUNS_ON_RUNNER, and RUNS_ON_RUNNER_E2E for the browsers when it's set), and so
+# is runs-on/action, first in every job that caches.
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "27 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: "Suite: plan"
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # this workflow's earlier runs on the same commit
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      blocking: ${{ steps.plan.outputs.blocking }}
+    steps:
+      # A run on another branch would test that branch with its own copy of this file: it proves nothing about main.
+      - name: Only on main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::The release suite only tests main, and this run is on $GITHUB_REF. Start it on main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Whether to run (a nightly run stops when this commit already passed) and which browsers stop a publish.
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/pipeline/suite.ts plan
+
+  # The steps of "Checks" in ci.yml, without the ones that compare a pull request with main.
+  checks:
+    name: "Suite: checks"
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      # The whole history and its tags: the secret scan reads main's commits since the last release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Every step runs even if one before it failed (`!cancelled()`), as in ci.yml.
+
+      # Same image as ci.yml: change both together.
+      - name: Static analysis
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed semgrep scan --config p/default --error --metrics=off
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ !cancelled() }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Next.js build cache: faster CI builds, and no "No build cache found" warning.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/app/.next/cache
+          key: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/app/src/**', 'packages/*/src/**') }}
+          restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      # There is no pull request to compare with, so it reads main's commits after the last release
+      # (`release-*`, made by Publish): a suite read everything before it on the way to that release. Before
+      # the first release, main's whole history up to this commit. A false positive in history that no new
+      # commit can remove: add `--from <the full id of a commit after which history has none>` to `scan`, in
+      # a pull request Itaca engineering reviews, with the reason in docs/DECISIONS.md (docs/DEPLOY.md, "The
+      # release suite").
+      - name: What the secret scan reads
+        id: scan
+        if: ${{ !cancelled() }}
+        run: node .github/pipeline/suite.ts scan
+      - name: Secret scan
+        if: ${{ !cancelled() && steps.scan.outputs.scan == 'true' }}
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          base: ${{ steps.scan.outputs.base }}
+          head: ${{ github.sha }}
+          extra_args: --results=verified,unknown
+
+      - name: Install
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Format, lint, typecheck, build
+        if: ${{ !cancelled() }}
+        run: pnpm check
+
+      # A warning, not a failure: the privacy page waits for the client's lawyer (docs/PRIVACY.md).
+      - name: Privacy page
+        if: ${{ !cancelled() }}
+        run: |
+          if git grep -l "itaca:privacy-draft" -- ':!.github'; then
+            echo "::warning title=Privacy page::The privacy page has no text yet. Replace it with the client's privacy policy before launch (docs/PRIVACY.md, Jurisdiction)."
+            echo "⚠️ The privacy page has no text yet: replace it with the client's privacy policy before launch (docs/PRIVACY.md)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Dependency audit
+        if: ${{ !cancelled() }}
+        run: pnpm audit --prod --audit-level high
+
+  # One job per browser, each installing only its own. They start with "Suite: checks", not after it:
+  # every change on main already passed "Checks" in its pull request, and a publish may be waiting.
+  # A browser that isn't in `pipeline.blocking` (the plan's `blocking`, a JSON list) has
+  # `continue-on-error`: it may fail without failing the run. Chromium always blocks.
+  chromium:
+    name: "Suite: chromium"
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ (vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Next.js build cache: faster CI builds, and no "No build cache found" warning.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/app/.next/cache
+          key: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/app/src/**', 'packages/*/src/**') }}
+          restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm install --frozen-lockfile
+      # With the system libraries it needs. Same version as @playwright/test.
+      - run: pnpm exec playwright install --with-deps chromium
+      # Every bit's test (e2e/playwright.config.ts reads E2E_BROWSERS).
+      - run: pnpm test:e2e
+        env:
+          E2E_BROWSERS: chromium
+
+  firefox:
+    name: "Suite: firefox"
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    continue-on-error: ${{ !contains(fromJSON(needs.plan.outputs.blocking), 'firefox') }}
+    runs-on: ${{ (vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    # A job with `continue-on-error` looks passed from outside: "Suite: report" reads this instead.
+    outputs:
+      status: ${{ steps.status.outputs.status }}
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Next.js build cache: faster CI builds, and no "No build cache found" warning.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/app/.next/cache
+          key: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/app/src/**', 'packages/*/src/**') }}
+          restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps firefox
+      - run: pnpm test:e2e
+        env:
+          E2E_BROWSERS: firefox
+      - name: Status
+        id: status
+        if: ${{ always() }}
+        env:
+          STATUS: ${{ job.status }}
+        run: echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+
+  webkit:
+    name: "Suite: webkit"
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    continue-on-error: ${{ !contains(fromJSON(needs.plan.outputs.blocking), 'webkit') }}
+    runs-on: ${{ (vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    outputs:
+      status: ${{ steps.status.outputs.status }}
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Next.js build cache: faster CI builds, and no "No build cache found" warning.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/apps/app/.next/cache
+          key: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/app/src/**', 'packages/*/src/**') }}
+          restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
+      # WebKit runs as a phone (iPhone 15): a small screen and touch.
+      - run: pnpm test:e2e
+        env:
+          E2E_BROWSERS: webkit
+      - name: Status
+        id: status
+        if: ${{ always() }}
+        env:
+          STATUS: ${{ job.status }}
+        run: echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: "Suite: report"
+    needs: [plan, checks, chromium, firefox, webkit]
+    if: ${{ !cancelled() && (needs.plan.result == 'failure' || needs.plan.outputs.run == 'true') }}
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Summary
+        id: summary
+        env:
+          BLOCKING: ${{ needs.plan.outputs.blocking }}
+          PLAN: ${{ needs.plan.result }}
+          CHECKS: ${{ needs.checks.result }}
+          CHROMIUM: ${{ needs.chromium.result }}
+          FIREFOX: ${{ needs.firefox.outputs.status || needs.firefox.result }}
+          WEBKIT: ${{ needs.webkit.outputs.status || needs.webkit.result }}
+        run: |
+          table="$RUNNER_TEMP/suite.md"
+          failed=""
+          warned=""
+          # A job, its result, and whether its failure stops a publish (yes or no).
+          row() {
+            result=${2:-unfinished}
+            echo "| Suite: $1 | $result | $3 |" >> "$table"
+            if [ "$result" != success ] && [ "$3" = yes ]; then failed="$failed $1"; fi
+            if [ "$result" != success ] && [ "$3" = no ]; then warned="$warned $1"; fi
+          }
+          blocks() {
+            case "$BLOCKING" in *"\"$1\""*) echo yes ;; *) echo no ;; esac
+          }
+          {
+            echo "| Job | Result | Stops a publish |"
+            echo "| --- | --- | --- |"
+          } > "$table"
+          if [ "$PLAN" != success ]; then
+            row plan "$PLAN" yes
+          else
+            row checks "$CHECKS" yes
+            row chromium "$CHROMIUM" yes
+            row firefox "$FIREFOX" "$(blocks firefox)"
+            row webkit "$WEBKIT" "$(blocks webkit)"
+          fi
+          {
+            echo "### Release suite on \`$GITHUB_SHA\`"
+            echo
+            cat "$table"
+            if [ -n "$warned" ]; then
+              echo
+              echo "⚠️ Failed without stopping a publish, because \`pipeline.blocking\` in itaca.json doesn't list it:$warned."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "failed=$failed"
+            echo "warned=$warned"
+          } >> "$GITHUB_OUTPUT"
+
+      # One issue, as stack.yml does for upgrades: opened at the first failure, rewritten by each run that
+      # fails, closed by the first that passes. For the nightly runs and the ones started by hand on main,
+      # not for Publish, where the person who started it is looking at the result.
+      - name: The nightly issue
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || contains(github.workflow_ref, '/.github/workflows/suite.yml@'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ steps.summary.outputs.failed }}
+          WARNED: ${{ steps.summary.outputs.warned }}
+        run: |
+          title="The nightly suite failed on main"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          number=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -z "$FAILED$WARNED" ]; then
+            if [ -n "$number" ]; then gh issue close "$number" --comment "The suite passed on main at \`$GITHUB_SHA\`: $run"; fi
+            exit 0
+          fi
+          {
+            echo "The release suite failed on \`main\`, at commit \`$GITHUB_SHA\`: $run"
+            echo
+            cat "$RUNNER_TEMP/suite.md"
+            echo
+            if [ -n "$FAILED" ]; then
+              echo "**Publish is stopped** until these pass:$FAILED. Production only takes a commit the suite passed on."
+            else
+              echo "Publish still works: what failed isn't in \`pipeline.blocking\` (\`itaca.json\`). Fix it before adding that browser there."
+            fi
+            echo
+            echo "**What to do:** open the run and read the job that failed. To see a browser's failure on your computer: \`pnpm exec playwright install firefox webkit\`, then \`E2E_BROWSERS=firefox pnpm test:e2e\` (or \`webkit\`). Fix it in a pull request, like any other change."
+            echo
+            echo "This issue is rewritten by each run that fails and closes itself when the suite passes."
+          } > "$RUNNER_TEMP/issue.md"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+          fi

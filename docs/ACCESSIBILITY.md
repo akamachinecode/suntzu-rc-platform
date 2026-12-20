@@ -11,7 +11,7 @@ Everything in this project must work for people who use a keyboard instead of a 
 | Each bit's test (`expectAccessible` from `e2e/a11y.ts`) | axe on every screen and state the test reaches: contrast, labels, names, roles, headings, target sizes                                                              | `pnpm test:e2e`                    |
 | Whole site (`e2e/accessibility.e2e.ts`)                 | Every page in the sitemap: axe, page language, title, description, one `<h1>`, a `<main>`, no sideways scrolling at 320px; the "Skip to content" link; the 404 page | `pnpm test:e2e`                    |
 
-`pnpm check:bits` fails if a bit's test doesn't call `expectAccessible`. Automatic checks find about a third of the problems people actually hit. The rest needs a person (see "Checks by a person").
+`pnpm check:bits` fails if a bit with a screen has no end-to-end test that calls `expectAccessible`. Automatic checks find about a third of the problems people actually hit. The rest needs a person (see "Checks by a person").
 
 ## Building accessible screens
 
@@ -23,6 +23,7 @@ Everything in this project must work for people who use a keyboard instead of a 
 - **Keyboard:** everything works with Tab, Enter, Space and Escape, in reading order, with the focus ring visible. Never remove the focus outline or use a positive `tabindex`.
 - **Targets:** buttons and links at least 24×24 pixels (the shadcn/ui sizes already are).
 - **Motion:** big animations only with `motion-safe:`, so people who turn on "Reduce motion" don't get them.
+- **Animations and the checks:** `expectAccessible` waits for CSS transitions and animations before it measures, so a fade isn't judged halfway. Animations driven by JavaScript (GSAP, Motion, anything on `requestAnimationFrame`) are invisible to that wait: wait for them in `e2e/a11y-settle.ts`, the project's own file (it has an example), or for one screen with `expectAccessible(page, { settle })`. Never edit `e2e/a11y.ts`, and don't turn animations off for every test (`reducedMotion: "reduce"`): the animated page is the one most people see.
 - **Language:** the page language is `SITE.lang` (in `src/lib/site.ts`). Text in another language gets its own `lang` attribute.
 - **Never install an accessibility "overlay"** (a widget or toolbar that promises to make the site compliant automatically). It doesn't fix the code, it often makes things worse for screen readers, and it doesn't protect against complaints.
 
@@ -40,7 +41,7 @@ await expectAccessible(page); // the form showing its errors
 await expectAccessible(page, { include: '[role="dialog"]' }); // only an open dialog or menu
 ```
 
-A bit with no screen of its own (an API endpoint, a webhook) says so in its test, and `pnpm check:bits` reports it: `// a11y: none — <reason>`.
+A bit with no screen of its own (an API endpoint, a webhook) says `Screen: none — <reason>` in its doc and `// a11y: none — <reason>` in its test, and `pnpm check:bits` reports it. A bit with a screen can't skip the check that way.
 
 When a check fails, its message names the rule, the element and a link that explains the fix. Fix the page. Never exclude an element or switch a rule off to get green; if a rule seems wrong, ask Itaca engineering and record the decision in `docs/DECISIONS.md`.
 
@@ -50,6 +51,7 @@ A project that existed before these checks may have problems they find in code t
 
 - `e2e/a11y-baseline.json`: per page and state, how many problems of each axe rule were already there, and the theme colour pairs below the contrast minimum.
 - `eslint-suppressions.json` (next to each ESLint config): the lint problems that were already there, per file and rule.
+- `e2e/bits-baseline.json`: the bits that had no end-to-end test with an accessibility check (`docs/bits/README.md`, "Known problems").
 
 How they're kept:
 

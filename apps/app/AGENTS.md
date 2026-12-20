@@ -48,11 +48,12 @@ src/
   lib/api.ts           typed API client for the server (forwards the user's session)
   lib/auth-client.ts   Better Auth client for the browser (sign in / sign out)
   proxy.ts             sends signed-out visitors of private pages to /sign-in
+  hooks/use-on-screen.ts  whether an element is on screen (instead of an IntersectionObserver)
   app/globals.css      imports the shared theme from packages/ui
 public/                static files served as-is
 ```
 
-`src/app/(app)/notes/` is the reference example: Server Component page that reads from the API + Client Component form + Server Action that validates with `@workspace/shared` and calls the API. Copy its pattern.
+`src/app/(app)/notes/` is the reference example: Server Component page that reads from the API + Client Component form + Server Action that validates with `@workspace/shared` and calls the API. Copy its pattern. It's an example, not a feature: it doesn't deliver the message anywhere. Before it goes live, the client decides where messages go and you build it, or the page is removed.
 
 ### Rules
 
@@ -62,22 +63,24 @@ public/                static files served as-is
 - **Secrets stay on the server.** Read them through `src/lib/env.ts` (validated, `server-only`). Only `NEXT_PUBLIC_*` variables reach the browser, so never put secrets in them.
 - **Cache Components are disabled** (`cacheComponents: false`) because the AWS hosting targets don't support them yet. Don't use `"use cache"`, `cacheLife` or `cacheTag`; follow `caching-without-cache-components.md`.
 - **Request interception** (redirects by auth, headers) goes in `src/proxy.ts` — `middleware.ts` is deprecated in Next.js 16.
+- **Pictures go through `<Image>` from `next/image`**, with `alt` and a `sizes` that matches the layout, never a plain `<img>` for a picture in the project. Next.js resizes each one for each screen and Cloudflare keeps the result (`docs/CLOUDFLARE.md`, "Caching the app's pictures": a zone without that rule makes every deploy slow). Keep `images.formats` as it is (WebP): Cloudflare's cache doesn't tell browsers apart. No picture over 500 KB and no video in the repository: a video goes to a video host or S3, recorded in `docs/DECISIONS.md`. Replacing a picture? Give it a new file name, or the old one can show for a day.
 - **Metadata:** export `metadata` (or `generateMetadata`) from every `page.tsx` with `title` and `description`. Add public routes to `src/app/sitemap.ts`.
+- **Messages in end-to-end tests:** Next.js adds an empty `role="alert"` of its own to every page (its route announcer), so `page.getByRole("alert")` can find two. Look inside the page content: `page.getByRole("main").getByRole("alert")`.
 
 ### Standard choices
 
 When a feature needs one of these, use the Itaca standard instead of alternatives, record it in `docs/DECISIONS.md`, and tell the user that Itaca engineering should review it before production.
 
-| Need                  | Itaca standard                                                                 |
-| --------------------- | ------------------------------------------------------------------------------ |
-| Database              | Never from this app: add an endpoint to `apps/api` and call it with `getApi()` |
-| Authentication        | Better Auth, served by `apps/api` (`src/lib/auth-client.ts`)                   |
-| Forms with complex UX | shadcn/ui Field + React Hook Form + Zod                                        |
-| Email                 | Amazon SES                                                                     |
-| File uploads          | Amazon S3 with presigned URLs                                                  |
-| Tables / charts       | shadcn/ui Data Table (TanStack Table) / shadcn/ui Charts                       |
-| Dates                 | date-fns                                                                       |
-| Tests                 | Vitest (unit) + Playwright (end-to-end) + axe (accessibility, `e2e/a11y.ts`)   |
+| Need                  | Itaca standard                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Database              | Never from this app: add an endpoint to `apps/api` and call it with `getApi()`                                                      |
+| Authentication        | Better Auth, served by `apps/api` (`src/lib/auth-client.ts`)                                                                        |
+| Forms with complex UX | shadcn/ui Field + React Hook Form + Zod                                                                                             |
+| Email                 | Amazon SES, from `EMAIL_SENDER` only: the stage's `notifications.` subdomain, never the bare domain (`docs/CLOUDFLARE.md`, "Email") |
+| File uploads          | Amazon S3 with presigned URLs                                                                                                       |
+| Tables / charts       | shadcn/ui Data Table (TanStack Table) / shadcn/ui Charts                                                                            |
+| Dates                 | date-fns                                                                                                                            |
+| Tests                 | Vitest (unit) + Playwright (end-to-end) + axe (accessibility, `e2e/a11y.ts`)                                                        |
 
 ## When to stop (this app)
 

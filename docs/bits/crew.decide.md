@@ -2,6 +2,7 @@
 
 - **Trigger:** Publish / Apply / Same event, Correct, or Not an RC event / Ignore / Different events, on a review card at `/crew`.
 - **Who:** the crew; anyone else gets 403 (401 signed out).
+- **Screen:** `/crew`
 - **Path:** `crew/review-card.tsx` → Server Actions `decide` / `correct` (`crew/actions.ts`) → `POST /crew/reviews/{id}/decision` (`crewDecision`) → `CrewService.decide` → `applyPatch` (`events/engine/resolve.ts`).
 - **Data:** writes `events` (published, rejected, corrected fields), `event_sightings` (merges), `changes` (by `crew`), and the review's status, reviewer and date.
 - **Rules:** new event: publish, correct and publish, or reject (stays hidden, `rejected_at`, never auto-published again). Change: apply the proposal, apply a correction (the crew's own fields, not the proposal), or ignore (nothing changes). Same event?: merge (link and apply), or different (resolve runs at once and treats it as new). Reviews come from the engine (`engine.resolve`) and from members' corrections (`corrections.create`, always `change` reviews).

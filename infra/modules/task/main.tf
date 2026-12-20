@@ -44,8 +44,9 @@ data "aws_iam_policy_document" "ecs_tasks" {
 
 # Used by ECS to pull the image, write the logs and read the container's secrets.
 resource "aws_iam_role" "execution" {
-  name_prefix        = "${substr(local.family, 0, 32)}-"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks.json
+  name_prefix          = "${substr("${var.name}-${var.task}", 0, 32)}-"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks.json
+  permissions_boundary = var.permissions_boundary
 }
 
 resource "aws_iam_role_policy_attachment" "execution" {
@@ -72,8 +73,9 @@ resource "aws_iam_role_policy" "secrets" {
 
 # The code's own AWS permissions: the policies in var.policy_arns.
 resource "aws_iam_role" "task" {
-  name_prefix        = "${substr(local.family, 0, 32)}-"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks.json
+  name_prefix          = "${substr("${var.name}-${var.task}", 0, 32)}-"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks.json
+  permissions_boundary = var.permissions_boundary
 }
 
 resource "aws_iam_role_policy_attachment" "task" {
@@ -141,8 +143,9 @@ data "aws_iam_policy_document" "scheduler_trust" {
 resource "aws_iam_role" "scheduler" {
   count = var.schedule == null ? 0 : 1
 
-  name_prefix        = "${substr("${local.family}-schedule", 0, 32)}-"
-  assume_role_policy = data.aws_iam_policy_document.scheduler_trust[0].json
+  name_prefix          = "${substr("${var.name}-${var.task}-schedule", 0, 32)}-"
+  assume_role_policy   = data.aws_iam_policy_document.scheduler_trust[0].json
+  permissions_boundary = var.permissions_boundary
 }
 
 data "aws_iam_policy_document" "scheduler" {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent } from "./data.ts";
@@ -33,7 +33,8 @@ test.describe("follows.state", () => {
     await expectAccessible(page);
 
     // Another member opening the same pages sees their own state: nothing yet.
-    const other = await browser.newPage();
+    // A context of its own (axe needs one made with browser.newContext).
+    const other = await (await browser.newContext()).newPage();
     await signedIn(other, "state-other");
     await other.goto(`/events/${event.slug}`);
     await expect(

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { AN_EVENT, editEvent, vevent, word } from "./public.ts";

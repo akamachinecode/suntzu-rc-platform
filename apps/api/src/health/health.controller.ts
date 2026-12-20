@@ -11,6 +11,7 @@ import { type Database, InjectDb } from "../db/db.module.js";
 export class HealthController {
   constructor(@InjectDb() private readonly db: Database) {}
 
+  // bit: none — the load balancer's and uptime monitors' check, not something a person does
   @Public()
   @Get()
   @ApiOkResponse({ schema: { type: "object", properties: { status: { type: "string" } } } })

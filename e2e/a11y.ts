@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { settle as settleProject } from "./a11y-settle";
 
 // Accessibility checks for the end-to-end tests (see docs/ACCESSIBILITY.md).
 //
@@ -29,6 +30,11 @@ export const A11Y_TAGS = [
 type Options = {
   /** Check only this part of the page (a CSS selector), for example an open dialog. */
   include?: string;
+  /**
+   * Waits for something this one screen animates with JavaScript, after the project's own waits
+   * (e2e/a11y-settle.ts) and before axe measures. For a wait every page needs, use that file instead.
+   */
+  settle?: (page: Page) => Promise<void>;
 };
 
 type Rules = Record<string, number>;
@@ -36,7 +42,12 @@ const BASELINE_FILE = path.join(import.meta.dirname, "a11y-baseline.json");
 let baseline: Record<string, Rules> | undefined;
 const calls = new Map<string, number>();
 
-export async function expectAccessible(page: Page, { include }: Options = {}) {
+export async function expectAccessible(page: Page, { include, settle }: Options = {}) {
+  await settled(page);
+  // Animations driven by JavaScript don't show up in the wait above: the project waits for its own in
+  // e2e/a11y-settle.ts (and a test for one screen's, with `settle`). Never edit this file for them.
+  await settleProject(page);
+  await settle?.(page);
   const axe = new AxeBuilder({ page }).withTags(A11Y_TAGS);
   if (include) axe.include(include);
   const { violations } = await axe.analyze();
@@ -73,6 +84,33 @@ export async function expectAccessible(page: Page, { include }: Options = {}) {
     fixed,
     `Known problems fixed on ${page.url()}, well done: run \`pnpm baseline:prune\` to take them off e2e/a11y-baseline.json`,
   ).toEqual([]);
+}
+
+/**
+ * Waits until the page's transitions and animations have finished, so axe measures what a person sees
+ * once the screen settles, not a frame in between: a button that fades back in after a submit would
+ * fail contrast halfway. Endless animations (a spinner) aren't waited for, and it never waits more
+ * than 5 seconds.
+ *
+ * It also waits for the page's title: after a server action refreshes a page, Next.js can leave the
+ * `<title>` empty for a moment while it resolves the page's metadata again, and axe would report a
+ * missing title that a person never sees. A page that has no title after 5 seconds is still reported.
+ */
+async function settled(page: Page) {
+  await page
+    .waitForFunction(() => document.title.trim() !== "", undefined, { timeout: 5000 })
+    .catch(() => undefined);
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]),
+  );
 }
 
 /** Where a check runs: the Playwright project, the test, the page (ids become `:id`) and the part checked. */

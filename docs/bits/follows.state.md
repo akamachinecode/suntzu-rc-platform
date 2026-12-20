@@ -2,6 +2,7 @@
 
 - **Trigger:** an event, club or place page opens. Its "Follow" (and, for events, "I'm going") buttons ask for the visitor's own state once the page has loaded, because the page itself is the same for everyone.
 - **Who:** signed-in members. For anyone else the API answers 401 and the buttons become links to sign in.
+- **Screen:** `/events/[slug]`, `/clubs/[slug]`, `/places/[slug]`
 - **Path:** `apps/app/src/components/account/follow-buttons.tsx` (`useEffect`) → Server Action `viewerState` (`apps/app/src/lib/follow-actions.ts`) → `getApi()` → `GET /me/state/{target}/{id}` → `MembersController.state` → `MembersService.state` (`apps/api/src/members/`).
 - **Data:** reads the caller's rows in `follows` and, for events, `rsvps`.
 - **Rules:** answers `{ following, going }` for the caller only, never anyone else's; `going` is always false for clubs, places and disciplines. The target is a public slug (or a discipline's name: air, rotor, ground, fpv); unknown or unpublished → 404, an unknown kind (`club`) → 400.

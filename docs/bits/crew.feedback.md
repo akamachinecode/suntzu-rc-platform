@@ -2,6 +2,7 @@
 
 - **Trigger:** the crew opens `/crew` ("Feedback after events") and clicks "Seen" on an answer.
 - **Who:** the crew only (`CREW_EMAILS`, checked on every request).
+- **Screen:** `/crew`
 - **Path:** `apps/app/src/app/(app)/crew/page.tsx` → `getApi()` → `GET /crew/feedback` (`@CrewOnly()`, `apps/api/src/crew/crew.controller.ts`) → `CrewService.feedback` (`crew.service.ts`). "Seen" → Server Action `seeFeedback` (`crew/actions.ts`) → `POST /crew/feedback/{id}/seen` → `CrewService.seeFeedback` → `revalidatePath("/crew")`.
 - **Data:** reads `feedback` (what `events.feedback` writes) with its event's name and slug; writes `seen_at`.
 - **Rules:** only the answers not seen yet, newest first, up to 200: "Right" or "Wrong" about the event (a link to its page) and the note. Anonymous: nothing about who answered. "Seen" takes it off the list. The header counts the new ones (`GET /crew/summary`).

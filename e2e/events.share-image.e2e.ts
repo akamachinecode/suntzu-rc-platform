@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, test } from "./fixtures.ts";
 import { addEvent, inDays } from "./data.ts";
 import { AN_EVENT, editEvent, pngSize, word } from "./public.ts";
 

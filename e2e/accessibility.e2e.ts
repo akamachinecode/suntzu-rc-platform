@@ -1,36 +1,29 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
-import { expectAccessible } from "./a11y.ts";
+import { expect, test } from "./fixtures";
+import { expectAccessible } from "./a11y";
+import { publicPages } from "./sitemap";
 
 // Whole-site accessibility checks (docs/ACCESSIBILITY.md): every public page listed in the sitemap,
 // and the "page not found" page. Each bit's test checks its own screens and states (forms with errors,
 // open menus, private pages) with `expectAccessible`. A new public page is checked as soon as it is in
-// the sitemap.
+// the sitemap. Every one of those pages must also load without a content security policy violation
+// (docs/PRIVACY.md, "Content security policy"): an inline script or an outside host the policy
+// doesn't allow is caught here, before a visitor's browser blocks it.
 
-/** Paths of the public pages, read from the sitemap (Next.js: /sitemap.xml, Astro: /sitemap-index.xml). */
-async function publicPages(request: APIRequestContext): Promise<string[]> {
-  for (const start of ["/sitemap.xml", "/sitemap-index.xml"]) {
-    const response = await request.get(start);
-    if (response.ok()) return readSitemap(request, await response.text());
-  }
-  throw new Error(
-    "No sitemap at /sitemap.xml or /sitemap-index.xml. Public pages must be listed in one.",
-  );
-}
-
-async function readSitemap(request: APIRequestContext, xml: string): Promise<string[]> {
-  const pages: string[] = [];
-  for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-    // Sitemaps use the production address; the tests run against the local build.
-    const path = new URL(loc).pathname;
-    if (path.endsWith(".xml"))
-      pages.push(...(await readSitemap(request, await (await request.get(path)).text())));
-    else pages.push(path);
-  }
-  return pages;
-}
+type Violations = { violations?: string[] };
 
 test.describe("accessibility", () => {
   test("every public page passes the accessibility checks", async ({ page }) => {
+    // Recorded from the first byte of each page: the browser reports each blocked script, style or
+    // request as a `securitypolicyviolation` event.
+    await page.addInitScript(() => {
+      const w = window as Window & Violations;
+      w.violations = [];
+      document.addEventListener("securitypolicyviolation", (e) => {
+        w.violations!.push(
+          `${e.effectiveDirective} blocked ${e.blockedURI || "an inline script or style"}`,
+        );
+      });
+    });
     const pages = await publicPages(page.request);
     expect(pages.length, "pages in the sitemap").toBeGreaterThan(0);
     for (const path of pages) {
@@ -43,6 +36,10 @@ test.describe("accessibility", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
         await expect(page.getByRole("main")).toHaveCount(1);
         await expectAccessible(page);
+        const violations = await page.evaluate(
+          () => (window as Window & Violations).violations ?? [],
+        );
+        expect(violations, `content security policy violations on ${path}`).toEqual([]);
       });
     }
   });
@@ -63,14 +60,21 @@ test.describe("accessibility", () => {
     }
   });
 
-  test("the first Tab offers to skip to the content, and it works", async ({ page }) => {
+  test("the first Tab offers to skip to the content, and it works", async ({
+    page,
+    browserName,
+  }) => {
+    // Safari on a Mac, and Playwright's WebKit there, move to links with Option+Tab: Tab alone skips them
+    // unless the person turned on "Press Tab to highlight each item". Everywhere else (the release suite's
+    // WebKit runs on Linux) it's Tab.
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await page.goto("/");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();
     await page.keyboard.press("Enter");
     // The next Tab lands inside the main content, past the header and its menu.
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
   });
 

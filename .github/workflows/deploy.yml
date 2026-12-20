@@ -1,105 +1,175 @@
 name: Deploy
 
-# Builds what changed, applies infra/ with Terraform and publishes the new version. Merging to main
-# deploys production; other stages are deployed from the Actions tab. See docs/DEPLOY.md.
+# Builds what a stage runs, applies infra/ with Terraform and publishes the new version (docs/DEPLOY.md).
+# It has no trigger of its own: Staging (staging.yml) and Publish (publish.yml) call it, so nothing is
+# deployed because someone merged.
+#
+# For staging, what is built is main plus the pull requests labelled staging. So the jobs that build
+# never hold a deploy role, and "Deploy to <stage>" never runs what they were given: it checks out main at
+# this run's commit, applies main's infra/, and takes from them only what they built.
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       stage:
-        description: Stage (needs infra/<stage>.tfvars.json and a GitHub environment with the same name)
-        type: choice
-        options: [production, staging]
-        default: production
+        description: The stage to deploy, which is also its GitHub environment (staging or production)
+        type: string
+        required: true
+      tag:
+        description: "The tag of the images to deploy: staging-<composition> or production-<commit>"
+        type: string
+        required: true
+      source:
+        description: "Staging: the artifact that holds the source to build (source.tar). Empty: this run's commit is built."
+        type: string
+        default: ""
+      rollback:
+        description: "A rollback: the commit to go back to. Its website is built again and its images must already exist. infra/ is still main's."
+        type: string
+        default: ""
+      suite:
+        description: "Production: the output suite of gate.ts publish (run or reuse). A suite run inside this run only counts on its first attempt."
+        type: string
+        default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: The deploy job reads the token of its own environment, whatever the caller passes
+        required: false
 
 permissions:
   contents: read
-  id-token: write # OIDC: short-lived AWS credentials, no access keys stored in GitHub
-
-concurrency:
-  group: deploy-${{ inputs.stage || 'production' }}
-  cancel-in-progress: false
 
 env:
   AWS_REGION: us-east-2
-  STAGE: ${{ inputs.stage || 'production' }}
 
 jobs:
-  deploy:
-    name: Deploy to ${{ inputs.stage || 'production' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: ${{ inputs.stage || 'production' }}
+  images:
+    name: Build the images
+    # Staging's images only. Production's are built by "Deploy to production" itself, into its own registries.
+    if: inputs.stage != 'production'
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    # No environment, so no deploy role: this job takes the build role, which only pushes to the -staging
+    # registries. Production never pulls from them.
+    permissions:
+      contents: read
+      id-token: write # OIDC: short-lived AWS credentials for the build role
+    # A newer staging build replaces this one. Each build job has its own group: two jobs of one run in
+    # the same group would cancel each other.
+    concurrency:
+      group: ${{ inputs.stage }}-build-images
+      cancel-in-progress: true
     steps:
+      # Staging's builds use Buildx's cache (type=gha): on a RunsOn runner with extras=s3-cache it is kept in
+      # RunsOn's bucket. Nothing on GitHub's runners.
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      # From main: the action that builds the images, the Dockerfiles and the stage's addresses in infra/.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/actions/
+            /infra/
+            Dockerfile
+
+      # The source to build: main plus the pull requests labelled staging, as "Compose" merged them. It is
+      # unpacked outside the checkout and given to Docker as the build context: nothing in it is installed
+      # or run on this machine.
+      - name: Download the source
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.source }}
+          path: ${{ runner.temp }}/source
+
+      - name: Unpack the source
+        run: mkdir "$RUNNER_TEMP/merged" && tar -xf "$RUNNER_TEMP/source/source.tar" -C "$RUNNER_TEMP/merged"
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_BUILD_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: ./.github/actions/build-images
+        with:
+          stage: ${{ inputs.stage }}
+          tag: ${{ inputs.tag }}
+          context: ${{ runner.temp }}/merged
+
+  deploy:
+    name: Deploy to ${{ inputs.stage }}
+    # On-demand, not spot, when RUNS_ON_RUNNER is set (docs/GITHUB.md, "CI"): an interrupted deploy can leave
+    # Terraform's state locked and a release half done.
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}/spot=false', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    needs:
+      - images
+    # A build that failed, or that a newer run replaced, stops the deploy. So does one that didn't run,
+    # except for production, where not every build is a job of its own.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (inputs.stage == 'production' || !contains(needs.*.result, 'skipped')) }}
+    environment: ${{ inputs.stage }}
+    # One deploy per stage at a time, and a deploy that started is never cancelled.
+    concurrency:
+      group: deploy-${{ inputs.stage }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC: short-lived AWS credentials for this stage's deploy role, no access keys stored in GitHub
+    env:
+      STAGE: ${{ inputs.stage }}
+    steps:
+      # Every stage deploys main and nothing else (its environment accepts no other branch, docs/DEPLOY.md
+      # step 3): a run started from another branch stops here.
+      - name: Only main is deployed
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Only main is deployed, to $STAGE as to production, and this run is on $GITHUB_REF. Merge to main first."
+            exit 1
+          fi
+
+      # main at this run's commit: its infra/ is what is applied, whatever source the jobs above built.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      # main's scripts: the gate of a publish (production), waking staging up (staging).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: inputs.stage == 'production' || inputs.stage == 'staging'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # "Re-run failed jobs" doesn't run "Check the release" again: a release suite that ran inside this
+      # Publish run only counts on its first attempt (main's script, before any credential).
+      - name: Only a release that passed
+        if: inputs.stage == 'production'
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: node .github/pipeline/gate.ts attempt --suite "$SUITE"
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # Public values for the app image: the hostnames, and two optional settings in Parameter Store
-      # (empty until set, docs/DEPLOY.md). The Google button shows once google-client-id exists.
-      - name: Read the stage's public settings
-        id: settings
-        run: |
-          echo "app=$(jq -r .hosts.app "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
-          echo "api=$(jq -r .hosts.api "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
-          turnstile=$(aws ssm get-parameter --name "/rc-landing/$STAGE/turnstile-site-key" --query Parameter.Value --output text 2> /dev/null || true)
-          echo "turnstile=$turnstile" >> "$GITHUB_OUTPUT"
-          if aws ssm get-parameter --name "/rc-landing/$STAGE/google-client-id" > /dev/null 2>&1; then
-            echo "google=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "google=false" >> "$GITHUB_OUTPUT"
-          fi
+      # Staging may be asleep (staging-sleep.yml; docs/DEPLOY.md, "Staging asleep and awake"): its database
+      # is started, and the deploy waits until it's available, before Terraform and the migrations. The
+      # apply below brings back the rest; the summary says when staging was woken up.
+      - name: Wake staging up
+        if: inputs.stage == 'staging'
+        run: node .github/pipeline/wake.ts database --project rc-landing
 
-      - id: ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
-
-      # Re-running a deploy reuses the images it already pushed (tags can't be overwritten).
-      - name: Check which images already exist
-        id: built
-        run: |
-          for image in app api; do
-            if aws ecr describe-images --repository-name "rc-landing-$image" --image-ids imageTag="$STAGE-$GITHUB_SHA" > /dev/null 2>&1; then
-              echo "$image=true" >> "$GITHUB_OUTPUT"
-            fi
-          done
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build the app image
-        if: steps.built.outputs.app != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # Production's images are built here, by the job that deploys them, and pushed to production's own
+      # registries: nothing built from a pull request can reach them. A rollback builds nothing: the images
+      # of the commit it goes back to must still be there.
+      - name: Build the images
+        if: inputs.stage == 'production'
+        uses: ./.github/actions/build-images
         with:
-          context: .
-          file: apps/app/Dockerfile
-          push: true
-          platforms: linux/amd64
-          tags: ${{ steps.ecr.outputs.registry }}/rc-landing-app:${{ env.STAGE }}-${{ github.sha }}
-          # Public (browser) values are baked in at build time, so each stage gets its own image.
-          build-args: |
-            NEXT_PUBLIC_SITE_URL=https://${{ steps.settings.outputs.app }}
-            NEXT_PUBLIC_API_URL=https://${{ steps.settings.outputs.api }}
-            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ steps.settings.outputs.turnstile }}
-            NEXT_PUBLIC_GOOGLE_SIGN_IN=${{ steps.settings.outputs.google }}
-          cache-from: type=gha,scope=app
-          cache-to: type=gha,mode=max,scope=app
-
-      - name: Build the API image
-        if: steps.built.outputs.api != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: apps/api/Dockerfile
-          push: true
-          platforms: linux/amd64
-          tags: ${{ steps.ecr.outputs.registry }}/rc-landing-api:${{ env.STAGE }}-${{ github.sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+          stage: ${{ inputs.stage }}
+          tag: ${{ inputs.tag }}
+          build: ${{ inputs.rollback == '' }}
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -111,7 +181,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TF_IN_AUTOMATION: "1"
-          TF_VAR_image_tag: ${{ env.STAGE }}-${{ github.sha }}
+          TF_VAR_image_tag: ${{ inputs.tag }}
         run: |
           account=$(aws sts get-caller-identity --query Account --output text)
           terraform init -input=false -backend-config="bucket=rc-landing-tfstate-${account}"
@@ -120,15 +190,104 @@ jobs:
           { echo '### Infrastructure changes'; echo '```'; terraform show -no-color tfplan | tail -n 300; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           terraform apply -input=false tfplan
 
+      # Scheduled EventBridge rules that staging's sleep turned off, and whose state infra/ doesn't set (so
+      # the apply leaves them off), are turned back on. It reads the plan just applied.
+      - name: Scheduled jobs back on
+        if: inputs.stage == 'staging'
+        run: terraform -chdir=infra show -json tfplan | node .github/pipeline/wake.ts rules --project rc-landing
+
       - name: Check the new version is running
         run: |
           cluster=$(terraform -chdir=infra output -raw cluster)
           terraform -chdir=infra output -json services | jq -r 'to_entries[] | "\(.key) \(.value)"' |
             while read -r service expected; do
               running=$(aws ecs describe-services --cluster "$cluster" --services "$service" \
-                --query 'services[0].deployments[?status==`PRIMARY`].taskDefinition | [0]' --output text)
+                --query "services[0].deployments[?status=='PRIMARY'].taskDefinition | [0]" --output text)
               if [ "$running" != "$expected" ]; then
                 echo "::error::$service never passed its health check, so ECS rolled back to the previous version. Logs: CloudWatch group /ecs/rc-landing-$STAGE/$service."
                 exit 1
               fi
             done
+
+      # Every address of the stage must answer. Production's are public. Any other stage is behind Cloudflare
+      # Access: the test gets in with the service token in SSM, and then checks that without it every
+      # address but `api` (infra/staging.tf) sends you to Access's sign-in. Access can take a moment after
+      # the apply that creates it, so that check waits up to two minutes per address.
+      - name: Smoke test
+        run: |
+          access=()
+          if [ "$STAGE" != production ]; then
+            id=$(aws ssm get-parameter --with-decryption --name "/rc-landing/$STAGE/access-client-id" --query Parameter.Value --output text)
+            secret=$(aws ssm get-parameter --with-decryption --name "/rc-landing/$STAGE/access-client-secret" --query Parameter.Value --output text)
+            echo "::add-mask::$id"
+            echo "::add-mask::$secret"
+            access=(-H "CF-Access-Client-Id: $id" -H "CF-Access-Client-Secret: $secret")
+          fi
+          echo "### Smoke test" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.hosts | to_entries[] | "\(.key) \(.value)"' "infra/$STAGE.tfvars.json" | while read -r name host; do
+            case "$name" in app) path=/api/health ;; api) path=/health ;; *) path=/ ;; esac
+            curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 15 --retry-all-errors \
+              "${access[@]}" "https://$host$path"
+            echo "- ✓ https://$host$path" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ "$STAGE" != production ]; then
+            jq -r '.hosts | to_entries[] | select(.key != "api") | .value' "infra/$STAGE.tfvars.json" | while read -r host; do
+              for attempt in 1 2 3 4 5 6 7 8; do
+                answer=$(curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "https://$host/" || true)
+                case "$answer" in "302 https://"*".cloudflareaccess.com/"*) break ;; esac
+                if [ "$attempt" = 8 ]; then
+                  echo "::error::https://$host/ answered \"$answer\" without Cloudflare Access's service token. A stage other than production must send everyone else to Access's sign-in (infra/staging.tf)."
+                  exit 1
+                fi
+                sleep 15
+              done
+              echo "- ✓ https://$host/ without the token: Cloudflare Access's sign-in" >> "$GITHUB_STEP_SUMMARY"
+            done
+            echo "To publish main: Actions → Publish → Run workflow." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The app's resized pictures (/_next/image) must be cached by Cloudflare, or every deploy makes the app
+      # resize them all again (docs/CLOUDFLARE.md, "Caching the app's pictures"). Fails until the zone has
+      # that cache rule. A project without an app (no hosts.app) skips it.
+      - name: Pictures cached at Cloudflare
+        run: |
+          host=$(jq -r '.hosts.app // empty' "infra/$STAGE.tfvars.json")
+          [ -n "$host" ] || exit 0
+          access=()
+          if [ "$STAGE" != production ]; then
+            # Staging is behind Cloudflare Access, as in the smoke test.
+            id=$(aws ssm get-parameter --with-decryption --name "/rc-landing/$STAGE/access-client-id" --query Parameter.Value --output text)
+            secret=$(aws ssm get-parameter --with-decryption --name "/rc-landing/$STAGE/access-client-secret" --query Parameter.Value --output text)
+            echo "::add-mask::$id"
+            echo "::add-mask::$secret"
+            access=(-H "CF-Access-Client-Id: $id" -H "CF-Access-Client-Secret: $secret")
+          fi
+          get() { curl --silent --show-error --max-time 30 --retry 10 --retry-delay 15 --retry-all-errors "${access[@]}" "$@"; }
+          # The first resized picture on the sitemap's pages (at most 20). Only pages on this host: the requests
+          # carry staging's Access token, which must never reach another site the sitemap names.
+          pages=$(get "https://$host/sitemap.xml" | grep -o '<loc>[^<]*</loc>' | sed -e 's/<loc>//' -e 's/<\/loc>//' |
+            awk -v prefix="https://$host/" 'index($0, prefix) == 1' | head -n 20 || true)
+          picture=""
+          for page in "https://$host/" $pages; do
+            picture=$(get "$page" | grep -o '/_next/image?[^" ]*' | head -n 1 | sed 's/&amp;/\&/g' || true)
+            [ -n "$picture" ] && break
+          done
+          echo "### Pictures cached at Cloudflare" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$picture" ]; then
+            echo "- No resized picture (/_next/image) on the sitemap's pages: nothing to check." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The first request after a deploy fills Cloudflare's cache (MISS); the next one must come from it.
+          # Accept names WebP, like a browser: the cache rule only caches those requests.
+          for _ in 1 2 3; do
+            status=$(get --output /dev/null --dump-header - -H "Accept: image/webp,*/*" "https://$host$picture" |
+              tr -d '\r' | awk -F': ' 'tolower($1) == "cf-cache-status" { print toupper($2) }')
+            [ "$status" = HIT ] && break
+            sleep 3
+          done
+          if [ "$status" != HIT ]; then
+            echo "::error title=Pictures not cached::Cloudflare didn't cache the app's resized pictures (cf-cache-status: ${status:-none} after 3 tries, https://$host$picture), so every deploy makes the app resize them all again. Add the cache rule in docs/CLOUDFLARE.md, \"Caching the app's pictures\", then run this deploy again."
+            echo "- ✗ https://$host$picture: ${status:-no cf-cache-status} after 3 tries. Add the cache rule in docs/CLOUDFLARE.md, \"Caching the app's pictures\"." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "- ✓ https://$host$picture: HIT" >> "$GITHUB_STEP_SUMMARY"

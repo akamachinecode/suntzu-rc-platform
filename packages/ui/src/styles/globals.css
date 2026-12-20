@@ -93,7 +93,7 @@
   --muted-foreground: #4a4a46;
   --accent: #ffc629;
   --accent-foreground: #000000;
-  --destructive: #d42a1f;
+  --destructive: #c4271d;
   --mat: #2e6a4e;
   --mat-foreground: #f4f7f2;
   --mat-grid: #4b8a6c;
@@ -117,6 +117,11 @@
   --sidebar-accent-foreground: #000000;
   --sidebar-border: #000000;
   --sidebar-ring: #000000;
+  /* Code blocks (Prism's token classes), drawn on --muted. The stack's tokens; SunTzu RC shows no code yet. */
+  --code-keyword: oklch(0.45 0.2 300);
+  --code-string: oklch(0.44 0.12 150);
+  --code-number: oklch(0.46 0.14 50);
+  --code-function: oklch(0.45 0.15 250);
 }
 
 .dark {
@@ -151,6 +156,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.8 0 0);
+  --code-keyword: oklch(0.8 0.12 300);
+  --code-string: oklch(0.8 0.12 150);
+  --code-number: oklch(0.82 0.11 60);
+  --code-function: oklch(0.8 0.11 250);
 }
 
 @layer base {

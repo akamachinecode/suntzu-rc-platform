@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { addEvent, becomeOrganiser, runJob, unique } from "./data.ts";
 import { API, APP } from "./env.ts";
 import { crewEdits, emailDates, floridaDate, member, OPEN_DAY, put } from "./jobs.ts";

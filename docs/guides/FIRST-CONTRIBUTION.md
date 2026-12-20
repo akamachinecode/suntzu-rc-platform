@@ -59,10 +59,10 @@ GitHub shows a **Compare & pull request** button after the push. Open it against
 
 ## 7. What happens next
 
-1. **CI runs** on your pull request (about two minutes): `pnpm check`, an accessibility check of every page and a secret scan must pass. Your pull request runs without any of the project's secrets, so it can't touch our servers. If something is red, open the failed job, read the error, fix it and push again to the same branch.
+1. **CI runs** on your pull request: first **Checks** (`pnpm check`, a security scan and a secret scan, about two minutes), then, once they pass, the **end-to-end tests** and an accessibility check of every page (a draft runs Checks only; mark it ready for the rest). Your pull request runs without any of the project's secrets, so it can't touch our servers. If something is red, open the failed job, read the error, fix it and push again to the same branch.
 2. **A maintainer is asked to review** automatically. We aim to answer within a week; it's a spare-time project, so a polite nudge after that is welcome.
 3. **We may ask for changes.** That's normal and not a judgement on you. Push the fixes to the same branch; the pull request updates by itself.
-4. **A maintainer merges it.** Merging to `main` is what reaches the live site ([From code to production](../DELIVERY.md)).
+4. **A maintainer merges it.** Merging to `main` puts it on staging, the team's private copy; a maintainer then publishes `main` to the live site, usually with other changes ([From code to production](../DELIVERY.md)).
 
 ## With an AI agent
 
@@ -70,11 +70,12 @@ The repository is ready for Claude Code, Cursor, GitHub Copilot, Codex and other
 
 The agent will suggest a way of working, as a slash command:
 
-| Command  | When                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| `/fix`   | Something is broken: it reproduces the problem, finds the cause, makes the smallest fix and proves it |
-| `/plan`  | Something new: it asks a few questions and writes a short plan before building                        |
-| `/ship`  | The work is done: it runs the checks and opens the pull request                                       |
-| `/guide` | You don't know where to start                                                                         |
+| Command   | When                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/fix`    | Something is broken: it reproduces the problem, finds the cause, makes the smallest fix and proves it                            |
+| `/plan`   | Something new: it asks a few questions and writes a short plan before building                                                   |
+| `/verify` | The work is done: it runs the checks and the tests, uses the app like a person would, and records the proof for the pull request |
+
+Not sure where to start? Describe what you want anyway: the agent's instructions (`AGENTS.md`, "How we work") say what to do next.
 
 You're still the author: read the change before you send it, run it yourself, and make sure you can explain it in the pull request. We review pull requests the same way whoever, or whatever, wrote them.

@@ -1,9 +1,22 @@
 name: CI
 
+# On pull requests only. A push to main never starts CI: the whole of main is tested again, in three
+# browsers, by the release suite (.github/workflows/suite.yml) before it's published.
+#
+# Two jobs, so each push starts at most two machines (docs/GITHUB.md, "CI"): "Checks" runs every check
+# that doesn't need a browser, one after the other, and "End-to-end tests" only starts when they pass, the
+# change is more than documentation, and the pull request isn't a draft (marking it ready runs them).
+# A project with a staging stage has a third, short one: "Show on staging" (see the job).
+#
+# The runner: GitHub's (ubuntu-latest) unless the repository or organization variable RUNS_ON_RUNNER
+# names a RunsOn runner in the client's AWS account (for example runner=2cpu-linux-x64/extras=s3-cache).
+# RUNS_ON_RUNNER_E2E, when it's set too, names a larger one for the end-to-end tests. A job that caches
+# (pnpm's store, the Next.js build cache) starts with runs-on/action: on a runner with extras=s3-cache it
+# keeps those caches in RunsOn's bucket in the same AWS account, and on GitHub's runners it does nothing.
+
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -13,16 +26,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Format, lint, typecheck, build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  checks:
+    name: Checks
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    outputs:
+      e2e: ${{ steps.scope.outputs.e2e }}
+      staging: ${{ steps.scope.outputs.staging }}
     steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      # The whole history: the secret scan and the verification stamps read every commit of the change.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      # A draft, or a pull request that only changes documentation, needs no end-to-end tests yet.
+      # "Show on staging" only starts in a project that has a staging stage and the script that job runs.
+      - name: What changed
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          e2e=true
+          if [ "$DRAFT" = true ]; then
+            e2e=false
+            echo "A draft: the end-to-end tests run when it's marked ready." >> "$GITHUB_STEP_SUMMARY"
+          elif ! git diff --name-only "$BASE...$HEAD" | grep -qvE '^docs/|\.md$'; then
+            e2e=false
+            echo "Only documentation changed: the end-to-end tests are skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          staging=false
+          if [ -f infra/staging.tfvars.json ] && [ -f .github/pipeline/request.ts ]; then staging=true; fi
+          {
+            echo "e2e=$e2e"
+            echo "staging=$staging"
+          } >> "$GITHUB_OUTPUT"
+
+      # From here every step runs even if one before it failed (`!cancelled()`), so a lint error never
+      # hides a security finding; the job fails if any of them did.
+
+      # Static analysis: Semgrep CE with its default rules, on the source as committed (before the install
+      # and the build). A false positive gets `nosemgrep: <rule>` on that line with the reason, never a
+      # blanket exclusion (.semgrepignore only lists what isn't our code). Pinned by digest (1.184.0): check
+      # the release at each dependency refresh.
+      - name: Static analysis
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed semgrep scan --config p/default --error --metrics=off
+
+      - name: Secret scan
+        if: ${{ !cancelled() }}
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          extra_args: --results=verified,unknown
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: ${{ !cancelled() }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !cancelled() }}
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -32,14 +95,66 @@ jobs:
           path: ${{ github.workspace }}/apps/app/.next/cache
           key: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/app/src/**', 'packages/*/src/**') }}
           restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - name: Install
+        if: ${{ !cancelled() }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Format, lint, typecheck, build
+        if: ${{ !cancelled() }}
+        run: pnpm check
+
+      # Migrations apply in the order they were written: one this pull request adds must be newer than the
+      # newest on main (Drizzle skips an older one without saying so), and one main already has is never edited.
+      # The check is main's copy (at the pull request's base), so a pull request never changes the rule it's checked by.
+      - name: Migration order
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git cat-file -e "$BASE:.github/pipeline/migrations.ts" 2>/dev/null; then
+            echo "main doesn't have .github/pipeline/migrations.ts yet: the migration order is checked from the next pull request on." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/main"
+          git archive "$BASE" .github/pipeline | tar -x -C "$RUNNER_TEMP/main"
+          node "$RUNNER_TEMP/main/.github/pipeline/migrations.ts" check --base "$BASE"
+
+      # A warning, not a failure: the privacy page waits for the client's lawyer (docs/PRIVACY.md).
+      - name: Privacy page
+        if: ${{ !cancelled() }}
+        run: |
+          if git grep -l "itaca:privacy-draft" -- ':!.github'; then
+            echo "::warning title=Privacy page::The privacy page has no text yet. Replace it with the client's privacy policy before launch (docs/PRIVACY.md, Jurisdiction)."
+            echo "⚠️ The privacy page has no text yet: replace it with the client's privacy policy before launch (docs/PRIVACY.md)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Dependency audit
+        if: ${{ !cancelled() }}
+        run: pnpm audit --prod --audit-level high
+
+      # Lists how each commit of the pull request was verified (its Verified-by: trailer, see AGENTS.md).
+      # Informative: it never fails. Commits without a stamp show "none".
+      - name: Verification stamps
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "### How each commit was verified"
+            echo
+            git log --reverse --format='%h%x09%(trailers:key=Verified-by,valueonly,separator=%x2C )%x09%s' "$BASE..$HEAD" |
+              awk -F'\t' '{ printf "- `%s` **%s** %s\n", $1, ($2 == "" ? "none" : $2), $3 }'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Accessibility (spec 0010): every public page in a real browser, checked by axe-core against
-  # WCAG 2.2 A and AA, in Chromium, a phone, WebKit (Safari's engine) and Firefox. Needs the API
-  # and its starting data, so it runs both apps against a throwaway PostgreSQL.
+  # WCAG 2.2 A and AA, in WebKit (Safari's engine) and Firefox. Needs the API and its starting data, so
+  # it runs both apps against a throwaway PostgreSQL. SunTzu RC's own job, beside the stack's two: like
+  # the end-to-end tests, only once "Checks" passed, and not for a draft or a change to the docs only.
   a11y:
     name: Accessibility (axe in four browsers)
+    needs: checks
+    if: needs.checks.result == 'success' && needs.checks.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -68,7 +183,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -91,13 +206,19 @@ jobs:
   # their own, with test-only settings (e2e/playwright.config.ts). No secrets.
   e2e:
     name: End-to-end tests
-    runs-on: ubuntu-latest
+    # Only after "Checks" passed, and not for a change that is only documentation. A skipped job counts
+    # as passed for the ruleset's required checks.
+    needs: checks
+    if: needs.checks.result == 'success' && needs.checks.outputs.e2e == 'true'
+    # RUNS_ON_RUNNER_E2E when it's set (a larger machine for these tests), otherwise the same as "Checks".
+    runs-on: ${{ (vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER_E2E || vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -110,6 +231,7 @@ jobs:
           restore-keys: nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm install --frozen-lockfile
       # Only Chromium, with the system libraries it needs. Same version as @playwright/test.
+      # Firefox and WebKit run in the release suite (.github/workflows/suite.yml).
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - if: failure()
@@ -121,67 +243,56 @@ jobs:
             playwright-report/
           retention-days: 7
 
-  stamps:
-    name: Verification stamps
-    # Lists how each commit of the pull request was verified (its Verified-by: trailer, see AGENTS.md).
-    # Informative: it never fails. Commits without a stamp show "none".
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+  staging:
+    name: Show on staging
+    # Staging shows main plus the open pull requests labelled `staging` whose "Checks" passed. This job
+    # reads the label when "Checks" ends, so one added while they ran counts, and then asks the Staging
+    # workflow to run on main. It's the only job that may start a workflow (`actions: write`), and it only
+    # has main's scripts: it never checks out, installs or builds the pull request's code, so nothing a
+    # pull request brings ever holds that token. Not for a fork's pull request, whose token can't start one.
+    needs: checks
+    if: needs.checks.result == 'success' && needs.checks.outputs.staging == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
     steps:
+      # main's .github/pipeline and the files at its root (.nvmrc, itaca.json: sparse checkout always keeps
+      # them), nothing else, and nothing of the pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: main
+          sparse-checkout: .github/pipeline
           persist-credentials: false
-      - env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          {
-            echo "### How each commit was verified"
-            echo
-            git log --reverse --format='%h%x09%(trailers:key=Verified-by,valueonly,separator=%x2C )%x09%s' "$BASE..$HEAD" |
-              awk -F'\t' '{ printf "- `%s` **%s** %s\n", $1, ($2 == "" ? "none" : $2), $3 }'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  sast:
-    name: Static analysis
-    # Semgrep CE with its default rules. A false positive gets `nosemgrep: <rule>` on that line with the
-    # reason, never a blanket exclusion (.semgrepignore only lists what isn't our code). Pinned by
-    # digest: check the release at each dependency refresh.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    container:
-      image: semgrep/semgrep@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed # 1.184.0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: semgrep scan --config p/default --error --metrics=off
-
-  audit:
-    name: Dependency audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - run: pnpm audit --prod --audit-level high
-
-  secrets:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: trufflesecurity/trufflehog@c85580b712841eda4c53bc28fc6ace6100e8c16c # v3.99.4
-        with:
-          extra_args: --results=verified,unknown
+      # The labels are read now, from GitHub, not from the event that started this run.
+      - name: Is it labelled for staging?
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # The pull request that brings these scripts runs before main has them: nothing to ask yet.
+          if [ ! -f .github/pipeline/request.ts ]; then
+            echo "main doesn't have .github/pipeline/request.ts yet, so staging isn't asked to show this pull request." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node .github/pipeline/request.ts
+      - name: Ask Staging to show it
+        if: steps.request.outputs.dispatch == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REASON: ${{ steps.request.outputs.reason }}
+        run: |
+          gh workflow run staging.yml --ref main
+          echo "Asked Staging to run on main. $REASON Its comment on this pull request says when it's shown, or why not." >> "$GITHUB_STEP_SUMMARY"
+      - name: Not asked
+        if: steps.request.outputs.dispatch == 'false'
+        env:
+          REASON: ${{ steps.request.outputs.reason }}
+        run: echo "Staging wasn't asked to show this pull request. $REASON" >> "$GITHUB_STEP_SUMMARY"

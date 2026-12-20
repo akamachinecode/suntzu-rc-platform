@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser } from "./data.ts";
 import { API } from "./env.ts";

@@ -1,5 +1,15 @@
+output "build_role_arn" {
+  description = "Value of the repository variable AWS_BUILD_ROLE_ARN."
+  value       = aws_iam_role.build.arn
+}
+
+output "staging_deploy_role_arn" {
+  description = "Value of the AWS_DEPLOY_ROLE_ARN variable in the staging environment, and in any other that isn't production."
+  value       = aws_iam_role.deploy_staging.arn
+}
+
 output "deploy_role_arn" {
-  description = "Value of the AWS_DEPLOY_ROLE_ARN variable in each GitHub environment."
+  description = "Value of the AWS_DEPLOY_ROLE_ARN variable in the production environment."
   value       = aws_iam_role.deploy.arn
 }
 

@@ -28,6 +28,11 @@ const TEXT: [string, string][] = [
   ["sidebar-foreground", "sidebar"],
   ["sidebar-primary-foreground", "sidebar-primary"],
   ["sidebar-accent-foreground", "sidebar-accent"],
+  // Code blocks in posts: each token colour on the block's background.
+  ["code-keyword", "muted"],
+  ["code-string", "muted"],
+  ["code-number", "muted"],
+  ["code-function", "muted"],
 ];
 /** The focus ring as shadcn/ui draws it: `ring-ring/50` and `outline-ring/50`, over the page. */
 const RING_OPACITY = 0.5;

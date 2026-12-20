@@ -2,6 +2,7 @@
 
 - **Trigger:** `pnpm census [dataset…]` (datasets: `fria`, `fixed-sites`, `airports`, `airspace`, `zip-codes`; none named runs all five, in that order). A schedule once deployed (needs Itaca engineering, see `AGENTS.md`).
 - **Who:** the crew, from the command line.
+- **Screen:** none — a command (`pnpm census`) and the monthly `census` job; nobody triggers it from a page
 - **Path:** `apps/api/src/census.ts` → `places/census/run.ts` → `http.ts` (one request at a time, 1 s apart, the engine's User-Agent) → the FAA's ArcGIS services (`arcgis.ts`) or the Census Bureau's Gazetteer file (`unzip.ts`) → readers (`fria.ts`, `fixed-sites.ts`, `airports.ts`, `airspace.ts`, `zip-codes.ts`) → matching (`match.ts`) → PostgreSQL (`load.ts`), one transaction per dataset.
 - **Data:** reads the FAA's FAA-Recognized Identification Areas, Recreational Flyer Fixed Sites, US_Airport and Class_Airspace layers and the Census Bureau's ZCTA Gazetteer (all public domain; URLs in `DECISIONS.md`, 2026-10-27). Writes `places` and `hosts` (`register` `faa-fria` / `faa-fixed-site`, `registerId` the FAA record), `airports`, `airspace` and `zip_codes`.
 - **Rules:**

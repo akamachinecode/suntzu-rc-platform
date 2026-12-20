@@ -51,6 +51,13 @@ resource "random_password" "database" {
   special = false
 }
 
+# The running app's own role, `app_runtime`: it can read and write rows, nothing else (spec 0007). The
+# migrations create it and set this password, connected as the owner (`app`).
+resource "random_password" "runtime" {
+  length  = 32
+  special = false
+}
+
 # Semgrep: no PostgreSQL log export to CloudWatch yet; the API logs every query's trace and errors.
 # Itaca engineering decides per project whether to enable `enabled_cloudwatch_logs_exports` (cost).
 # nosemgrep: terraform.aws.security.aws-db-instance-no-logging.aws-db-instance-no-logging
@@ -78,10 +85,17 @@ resource "aws_db_instance" "database" {
   final_snapshot_identifier = var.protect ? "${var.name}-final" : null
 }
 
-# The API gets DATABASE_URL from here when its container starts. TLS is verified against the RDS
-# certificate bundle baked into the image (apps/api/Dockerfile).
+# The running app's DATABASE_URL, as `app_runtime`. TLS is verified against the RDS certificate bundle
+# baked into the image (apps/api/Dockerfile).
 resource "aws_ssm_parameter" "url" {
   name  = "${var.parameter_prefix}/database-url"
+  type  = "SecureString"
+  value = "postgres://app_runtime:${random_password.runtime.result}@${aws_db_instance.database.address}:${aws_db_instance.database.port}/${aws_db_instance.database.db_name}?sslmode=verify-full"
+}
+
+# The owner's URL (`app`, RDS's master user): only the migrate container gets it (DATABASE_ADMIN_URL).
+resource "aws_ssm_parameter" "admin_url" {
+  name  = "${var.parameter_prefix}/database-admin-url"
   type  = "SecureString"
   value = "postgres://${aws_db_instance.database.username}:${random_password.database.result}@${aws_db_instance.database.address}:${aws_db_instance.database.port}/${aws_db_instance.database.db_name}?sslmode=verify-full"
 }

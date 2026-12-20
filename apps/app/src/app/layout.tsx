@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { connection } from "next/server";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -37,7 +38,10 @@ export const metadata: Metadata = {
 
 // Root layout: <html>, fonts and metadata. The header and footer are in components/site-frame.tsx,
 // used by (site)/layout.tsx (public pages), (app)/layout.tsx (private area) and not-found.tsx.
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Every page is rendered per request, so it can carry the nonce of the content security policy
+  // (src/lib/csp.ts): a page built ahead of time has no request to take one from.
+  await connection();
   return (
     // Native scrolling (no scroll library, see docs/DECISIONS.md, 2026-11-10). In-page links glide
     // unless the visitor asks for reduced motion; data-scroll-behavior keeps page changes instant.

@@ -2,6 +2,7 @@ import "server-only";
 import { isSpanContextValid, trace } from "@opentelemetry/api";
 import { createApiClient } from "@workspace/api-client";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 
 /**
@@ -35,4 +36,14 @@ export async function getApi() {
  */
 export function getPublicApi() {
   return createApiClient({ baseUrl: env.API_URL, next: { revalidate: 300 } });
+}
+
+/**
+ * For a Server Action, after it calls the API: a 401 means the session ended while the page was open
+ * (signed out in another tab, revoked, expired). The person signs in again and comes back to `page`
+ * (bit auth.session-end). src/proxy.ts lets a form's POST reach its action without a session, because
+ * the page can't follow a redirect from there.
+ */
+export function signInAgainOn401(response: Response, page: string): void {
+  if (response.status === 401) redirect(`/sign-in?next=${page}`);
 }

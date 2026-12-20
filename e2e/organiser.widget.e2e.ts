@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { APP } from "./env.ts";

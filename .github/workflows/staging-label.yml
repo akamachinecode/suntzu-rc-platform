@@ -1,0 +1,61 @@
+name: Staging label
+
+# Adding or removing the "staging" label on a pull request, or closing a labelled one, changes what
+# staging shows: this starts Staging (staging.yml) on main, which composes it again (docs/DEPLOY.md).
+# A merge needs nothing from here: the push to main starts Staging by itself.
+#
+# It's a file of its own because CI cancels the runs of a branch when a newer one starts, and a label must
+# never cancel Checks. It checks out main's scripts only, and nothing of the pull request runs here.
+on:
+  pull_request:
+    types: [labeled, unlabeled, closed]
+
+permissions: {}
+
+jobs:
+  staging:
+    name: Update staging
+    # Only the "staging" label, or a closed pull request; request.ts decides the rest (a fork, a bot, a
+    # merge, a project that shows main only).
+    if: github.event.action == 'closed' || github.event.label.name == 'staging'
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read # main's scripts and settings
+      pull-requests: read # the pull request as it is now
+      actions: write # to start staging.yml, and nothing else
+    steps:
+      # main, never the pull request: its scripts, itaca.json, and infra/ to know whether there is a staging.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            .github/pipeline
+            infra
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Does staging change?
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f infra/staging.tfvars.json ]; then
+            echo "This project has no staging (no \`infra/staging.tfvars.json\`): nothing to update."
+            exit 0
+          fi
+          node .github/pipeline/request.ts
+
+      - name: Start Staging on main
+        if: steps.request.outputs.dispatch == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.request.outputs.reason }}
+        run: |
+          gh workflow run staging.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Staging starts again on main: $REASON" >> "$GITHUB_STEP_SUMMARY"

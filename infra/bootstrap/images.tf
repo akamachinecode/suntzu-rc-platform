@@ -1,4 +1,5 @@
-# Container registries to create, one per image the deploy workflow builds.
+# The images the workflows build. Each gets two registries: <project>-<image> for production
+# (main.tf) and <project>-<image>-staging for every other stage (staging-images.tf).
 locals {
   images = ["app", "api"]
 }

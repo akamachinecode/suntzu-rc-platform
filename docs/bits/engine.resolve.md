@@ -2,6 +2,7 @@
 
 - **Trigger:** the end of every `pnpm engine` run; `pnpm engine --resolve` runs it alone (on a schedule once deployed, spec 0004).
 - **Who:** the engine.
+- **Screen:** none — the end of every engine run (`pnpm engine`, the scheduled `engine` job)
 - **Path:** `apps/api/src/engine.ts` → `events/engine/resolve.ts` (orchestration and writes) → `events/engine/match.ts` (names, dates, verdicts) → PostgreSQL.
 - **Data:** reads every source's latest version of each entry (`sightings`), `events`, `series`, `places`, `hosts`; writes `event_sightings`, `events`, `series`, `changes` and `reviews`.
 - **Rules:**

@@ -115,8 +115,9 @@ data "aws_iam_policy_document" "chat_trust" {
 resource "aws_iam_role" "chat" {
   count = var.slack != null || var.teams != null ? 1 : 0
 
-  name_prefix        = "${substr(var.name, 0, 26)}-chat-"
-  assume_role_policy = data.aws_iam_policy_document.chat_trust.json
+  name_prefix          = "${substr(var.name, 0, 26)}-chat-"
+  permissions_boundary = var.permissions_boundary
+  assume_role_policy   = data.aws_iam_policy_document.chat_trust.json
 }
 
 # Read-only: enough to show the alarm's graph and logs in the channel, nothing can be changed.

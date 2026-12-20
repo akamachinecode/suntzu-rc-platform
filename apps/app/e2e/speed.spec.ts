@@ -6,8 +6,13 @@ const API_URL = process.env.E2E_API_URL ?? "http://localhost:3001";
 
 test("an event page's map loads only when it comes near", async ({ page, isMobile }) => {
   test.skip(!isMobile, "on a phone the map is below the fold");
-  const [event] = (await (await fetch(`${API_URL}/events`)).json()) as { slug: string }[];
-  test.skip(!event, "the API lists no events");
+  // An event with a place: only those have a map (the first one listed may not, as dates go by).
+  const events = (await (await fetch(`${API_URL}/events`)).json()) as {
+    slug: string;
+    place: unknown;
+  }[];
+  const event = events.find((each) => each.place);
+  test.skip(!event, "the API lists no event with a place");
   const tiles: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("tiles.openfreemap.org")) tiles.push(request.url());

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Proves a change works before it is committed or delivered - runs the fast checks, the tests of the bits it touches, opens the app and uses it like a person would, applies the checks the diff triggers in docs/CHECKS.md, and records the proof. Use after making any change, before committing, when /ship or /fix asks for proof, or when someone asks "does it work?", "test it", "check it" ("¿funciona?", "pruébalo", "compruébalo").
+description: Proves a change works before it is committed or delivered - runs the fast checks, the tests of the bits it touches, opens the app and uses it like a person would, applies the checks the diff triggers in docs/CHECKS.md, and records the proof. Use after making any change, before committing, when /fix or /build-spec asks for proof, or when someone asks "does it work?", "test it", "check it" ("¿funciona?", "pruébalo", "compruébalo").
 ---
 
 # Verify
@@ -47,12 +47,12 @@ When something fails, fix the cause in the code and repeat from step 2. Never ma
 
 A test that sometimes passes and sometimes fails is a bug: find why. If you can't, delete the test, say so, and add an entry to `docs/DECISIONS.md` with what it was checking.
 
-**After three rounds that still fail, stop.** Tell the person in plain words what doesn't work, what you tried and what you think the cause is, and suggest involving Itaca engineering. Don't keep trying different things.
+**After three rounds that still fail, stop.** Tell the person in plain words what doesn't work, what you tried and what you think the cause is, and suggest involving Itaca engineering. Don't keep trying different things. In a `/build-spec` run, write it in the spec instead, and the run goes on with its next line.
 
 ## 7. Record the proof
 
 1. Run `node .claude/hooks/verification.ts record verify` (or `record check` when the change is only text or docs and step 2 was enough). It records exactly which files you verified; changing one afterwards makes the record stale, so verify again before committing. Commit with the stamp: `git commit -m "…" --trailer "Verified-by: verify"` (or `check`). The commit gate stops a commit whose files don't match the record.
-2. Show the proof, in the person's language, in this shape (`/ship` puts it in the pull request):
+2. Show the proof, in the person's language, in this shape (it goes in the pull request, under "Proof"):
 
 ```
 Proof

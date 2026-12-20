@@ -30,7 +30,7 @@ variable "email" {
 }
 
 variable "image_tag" {
-  description = "Tag of the images to run (<stage>-<commit>). Set by the deploy workflow."
+  description = "Tag of the images to run (production-<commit> or staging-<composition>). Set by the deploy workflow."
   type        = string
 }
 
@@ -55,4 +55,16 @@ variable "alerts" {
     # Share of new traces to keep, from 0 to 1.
     trace_sample_ratio = optional(number, 1)
   })
+}
+
+# Read by .github/actions/build-images, not by Terraform: values the browser sees, baked into the app
+# image when it's built (docs/DEPLOY.md, "Optional settings"). They're public, so they live here
+# instead of in SSM, where the job that builds staging's images has no access.
+variable "app_public" {
+  description = "The app's public settings: Cloudflare Turnstile's site key (empty: no widget) and whether \"Continue with Google\" shows (needs google-client-id and google-client-secret in SSM)."
+  type = object({
+    turnstile_site_key = optional(string, "")
+    google_sign_in     = optional(bool, false)
+  })
+  default = {}
 }

@@ -4,6 +4,7 @@ Example bit that ships with the template: no screen uses it yet. Delete it with 
 
 - **Trigger:** `GET /notes/{id}` on the API (for example from a future detail page or the mobile app).
 - **Who:** the owner of the note.
+- **Screen:** none — API only (`GET /notes/{id}`); the notes page is `notes.list`
 - **Path:** caller → Cloudflare → `AuthGuard` → `NotesController.get` → `NotesService.get` → PostgreSQL.
 - **Data:** reads one row in `notes`.
 - **Rules:** someone else's note answers 404 (not 403) so IDs can't be probed; the ID must be a UUID.

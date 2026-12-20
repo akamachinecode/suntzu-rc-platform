@@ -1,0 +1,137 @@
+name: Publish
+
+# Publishes main to production. It only runs from its button: Actions → Publish → Run workflow, on main
+# (docs/DEPLOY.md). Merging never starts it.
+#
+#   Check the release     refuses unless the release suite passed on this exact commit and, where the
+#                         project has a staging, main passed it. "Urgent" skips the staging check only.
+#   Release suite / …     runs the suite here when no earlier run of it passed on this commit
+#   Deploy / …            deploy.yml, for production: builds main, applies infra/, tests the public addresses
+#   Release notes         tags the release and lists the pull requests published
+#
+# A rollback names a commit or a release tag that was in production before. That version goes out again
+# with main's infra/, never with the infra/ it had then. It skips the suite and the staging check; its
+# release notes say what left production. Its title starts with "Rollback": the next check reads it.
+run-name: ${{ inputs.rollback && format('Rollback to {0}', inputs.rollback) || inputs.urgent && 'Publish (urgent)' || 'Publish' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      urgent:
+        description: "Urgent fix: publish without main having passed staging (the summary says so)"
+        type: boolean
+        default: false
+      rollback:
+        description: "Roll back: a commit or a release tag that was in production before. Empty publishes main."
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# One publish at a time. No job below shares this name, and none touches staging, so a publish never waits
+# for a staging run.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Check the release
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the runs of the suite, of Staging and of earlier publishes
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      suite: ${{ steps.gate.outputs.suite }}
+      staging: ${{ steps.gate.outputs.staging }}
+      previous: ${{ steps.gate.outputs.previous }}
+      mode: ${{ steps.gate.outputs.mode }}
+    steps:
+      # main's scripts, and infra/ to know whether the project has a staging.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # It refuses, with the reason, unless the run is on main, the suite passed on this exact commit (or
+      # runs here), and main passed staging where there is one. It writes what it decided in the summary.
+      - name: Check the release
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URGENT: ${{ inputs.urgent }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: |
+          args=()
+          if [ "$URGENT" = true ]; then args+=(--urgent); fi
+          if [ -n "$ROLLBACK" ]; then args+=(--rollback "$ROLLBACK"); fi
+          node .github/pipeline/gate.ts publish "${args[@]}"
+
+  suite:
+    name: Release suite
+    needs: gate
+    if: needs.gate.outputs.suite == 'run'
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/suite.yml
+
+  deploy:
+    name: Deploy
+    needs: [gate, suite]
+    # The suite passed on this commit in an earlier run (the check found it), or it has just passed here.
+    # "Deploy to production" refuses a second attempt of a run that ran the suite itself.
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.sha != '' &&
+      (needs.suite.result == 'success' || needs.suite.result == 'skipped' && needs.gate.outputs.suite == 'reuse') }}
+    # The most deploy.yml's jobs may ask for. Only "Deploy to production" takes the deploy role of its
+    # environment.
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      stage: production
+      tag: production-${{ needs.gate.outputs.sha }}
+      rollback: ${{ needs.gate.outputs.mode == 'rollback' && needs.gate.outputs.sha || '' }}
+      suite: ${{ needs.gate.outputs.suite }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  notes:
+    name: Release notes
+    needs: [gate, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release tag and the GitHub release
+      pull-requests: read # the pull requests merged since the last publish
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/pipeline
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Tags release-<date>-<run number> on the commit production runs now and publishes the GitHub release:
+      # the pull requests it brought, or, after a rollback, the ones that left.
+      - name: Tag the release and write its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.gate.outputs.previous }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: node .github/pipeline/notes.ts --previous "$PREVIOUS" --sha "$SHA"

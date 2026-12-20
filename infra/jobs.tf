@@ -50,15 +50,16 @@ module "job" {
   source   = "./modules/task"
   for_each = local.jobs
 
-  name               = local.name
-  task               = each.key
-  cluster_arn        = aws_ecs_cluster.main.arn
-  subnet_ids         = module.network.public_subnet_ids
-  security_group_ids = [aws_security_group.jobs.id, module.database.client_security_group_id]
-  image              = local.api_image
-  command            = each.value.command
-  schedule           = each.value.schedule
-  timezone           = "America/New_York"
+  name                 = local.name
+  permissions_boundary = local.permissions_boundary
+  task                 = each.key
+  cluster_arn          = aws_ecs_cluster.main.arn
+  subnet_ids           = module.network.public_subnet_ids
+  security_group_ids   = [aws_security_group.jobs.id, module.database.client_security_group_id]
+  image                = local.api_image
+  command              = each.value.command
+  schedule             = each.value.schedule
+  timezone             = "America/New_York"
   # The census reads the FAA's registers in memory.
   cpu         = 512
   memory      = 1024

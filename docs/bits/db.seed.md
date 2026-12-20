@@ -2,6 +2,7 @@
 
 - **Trigger:** `pnpm db:seed`.
 - **Who:** developers, locally.
+- **Screen:** none — a developer's command (`pnpm db:seed`) and the one-off `setup` job
 - **Path:** `apps/api/src/seed.ts` → `events/seed-data.ts` → PostgreSQL.
 - **Data:** writes the hand-checked events, places, hosts, series and sources (idempotent).
 - **Rules:** each seeded event is published and backed by a sighting from the `servo-crew` source. Safe to run again: rows are matched by slug and get the seeded values back (a local change to a seeded column is undone), and nothing is added twice.
