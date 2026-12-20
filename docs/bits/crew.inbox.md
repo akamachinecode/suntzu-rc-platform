@@ -2,6 +2,7 @@
 
 - **Trigger:** the crew opens `/crew` ("Inbox") and clicks "Mark as handled" on a message.
 - **Who:** the crew only (`CREW_EMAILS`, checked on every request).
+- **Screen:** `/crew`
 - **Path:** `apps/app/src/app/(app)/crew/page.tsx` → `getApi()` → `GET /crew/messages` (`@CrewOnly()`, `apps/api/src/crew/crew.controller.ts`) → `CrewService.messages` (`crew.service.ts`). "Mark as handled" → Server Action `handleMessage` (`crew/actions.ts`) → `POST /crew/messages/{id}/handled` → `CrewService.handleMessage` → `revalidatePath("/crew")`.
 - **Data:** reads `messages` (what `messages.create` writes: the contact form, builds, and events `submissions.create` couldn't read); writes `handled_at`.
 - **Rules:** the 200 latest messages, those still to handle first, newest first. Each shows what it's about (the topic, or "Build"), who wrote with a `mailto:` link to reply, the message and its link. Handled messages stay in the list, dimmed and without the button. The header counts the messages still to handle (`GET /crew/summary`).

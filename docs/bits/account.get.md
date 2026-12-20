@@ -2,6 +2,7 @@
 
 - **Trigger:** a signed-in member opens `/me` (private, `proxy.ts`).
 - **Who:** signed-in members.
+- **Screen:** `/me`
 - **Path:** `apps/app/src/app/(app)/me/page.tsx` → `getApi()` → `GET /me` → `MembersController.me` → `MembersService.profile` (`apps/api/src/members/`). The same page asks `GET /me/following` for its lists (`follows.list`).
 - **Data:** reads `user`, `members` (created on the first visit, with the secret calendar and email tokens and the default settings) and `host_members`.
 - **Rules:** scoped to the caller. The page greets them by name ("Hi, Robin.") or says "My SunTzu RC", shows "Signed in as <email>", and their private calendar link ("Your own calendar"), shown only to its owner. The crew also gets a "Crew console" button.

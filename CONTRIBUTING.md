@@ -51,7 +51,7 @@ The rules that matter most for a pull request:
 
 ### With an AI agent
 
-The repository is set up for Claude Code, Cursor, GitHub Copilot, Codex and others: they read `AGENTS.md` by themselves. Describe what you want in plain words and the agent will suggest how to go about it (`/plan` for something new, `/fix` for a bug, `/ship` to open the pull request). You're still responsible for what you submit, so read the change before sending it.
+The repository is set up for Claude Code, Cursor, GitHub Copilot, Codex and others: they read `AGENTS.md` by themselves. Describe what you want in plain words and the agent will suggest how to go about it (`/plan` for something new, `/fix` for a bug, `/verify` to prove it works before the pull request). You're still responsible for what you submit, so read the change before sending it.
 
 ## Send a pull request
 

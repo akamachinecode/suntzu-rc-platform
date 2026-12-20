@@ -2,6 +2,7 @@
 
 - **Trigger:** "Claim it" on `/organise` (linked from every club and place page as `/organise?club=<slug>`, which picks the club).
 - **Who:** signed-in members. Signed out, the page shows "Sign in to claim" (back to the same club after signing in) and the API answers 401.
+- **Screen:** `/organise`
 - **Path:** `organise/claim-form.tsx` → `startClaim` (`(site)/organise/actions.ts`) → `POST /organise/claims` (`claimInput`) → `OrganiseService.claim`.
 - **Data:** writes `host_members` (method, a hashed 6-digit code for 30 minutes); emails the code to an address at the club's domain, or tells the crew (`CREW_INBOX`, with the member's note).
 - **Rules:** the email must be at the club's own domain (shared hosts such as Facebook, Wix or Gmail never count); one code every 5 minutes per member and club, so a club's inbox isn't flooded; the website code is derived from the member and the club, nothing to store; the crew method waits for a person at `/crew/claims`. Each claim then shows on `/organise` with its next step (the code field, the website code, or "The crew is checking").

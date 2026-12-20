@@ -3,10 +3,16 @@
 - **Status:** Draft · Approved YYYY-MM-DD · Done YYYY-MM-DD
 - **Requested by:**
 - **Approved by:**
+- **Mode:** together · autonomous (built with `/build-spec`)
+- **Branch:** (autonomous only)
 
 ## Problem
 
 Who has the problem, how often, and what it costs not to solve it. Two or three sentences.
+
+## Words
+
+- **term** — what it means here, when it could mean more than one thing.
 
 ## Goals
 
@@ -43,12 +49,15 @@ From `/security` (design mode), when the feature touches sign-in, users, permiss
 ## How we'll verify
 
 - Bit `area.action`: `e2e/area.action.e2e.ts` covers the criteria above (and the abuse cases).
+- Accessibility: the screens it adds or changes pass `expectAccessible` in each state, and work with the keyboard only (`docs/ACCESSIBILITY.md`).
 - What can only be checked by hand, and how.
 
 ## Slices
 
-- [ ] 1. … (blocked by: —)
-- [ ] 2. … (blocked by: 1)
+Each slice's state: `pending`, `done` (its bit and commit), `failed` (why), `open` (waiting on a question) or `engineering` (Itaca engineering builds it).
+
+1. … (blocked by: —) — `pending`
+2. … (blocked by: 1) — `pending`
 
 ## Open questions
 

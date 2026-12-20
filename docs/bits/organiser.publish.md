@@ -2,6 +2,7 @@
 
 - **Trigger:** "Publish event" or the quick changes (Beginners welcome, Cancel it / Not cancelled after all, the results link) on `/organise/<club>`.
 - **Who:** the club's verified organisers.
+- **Screen:** `/organise/[host]`
 - **Path:** `organise/[host]/page.tsx` → `publishEvent` / `quickEdit` (`organise/[host]/actions.ts`, `event-row.tsx`) → `POST /organise/{host}/events`, `PATCH /organise/{host}/events/{slug}` → `publishManual` with the club's own `organiser-<club>` source, or `applyPatch` by `organiser`.
 - **Data:** writes `events`, `sightings`, `event_sightings`, `changes`, `series`; the dashboard reads followers and going per event ([organiser.dashboard](./organiser.dashboard.md)).
 - **Rules:** published at once, `confirmed`, as the club, with organiser trust; organisers change only their own club's events, and never the name (the API ignores it, so the slug and links stay); an event at another club's field keeps that field's name in words, not linked to it; changes reach followers' alerts ([notify.changes](./notify.changes.md)).

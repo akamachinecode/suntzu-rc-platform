@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 
 // docs/bits/hosts.list.md: /clubs lists every club, track, shop and organiser, grouped by county
@@ -54,6 +55,7 @@ test.describe("hosts.list", () => {
     await expect(
       page.getByRole("region", { name: "Clubs and tracks" }).getByRole("heading", { level: 2 }),
     ).toHaveText(groups);
+    await expectAccessible(page);
 
     await card(page, "Coral Springs RC Track").getByRole("link").click();
     await expect(page).toHaveURL("/clubs/coral-springs-rc-track");

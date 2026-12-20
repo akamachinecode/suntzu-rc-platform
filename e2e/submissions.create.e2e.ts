@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { crewMessages, inboxItem, openCrewConsole } from "./forms.ts";
@@ -36,6 +37,7 @@ test.describe("submissions.create", () => {
         "We couldn't read it automatically, so it went to the crew's inbox. They'll add it by hand.",
       ),
     ).toBeVisible();
+    await expectAccessible(page);
 
     const crew = await crewApi(playwright);
     const saved = (await crewMessages(crew)).find((message) => message.body.startsWith(marker));
@@ -70,6 +72,7 @@ test.describe("submissions.create", () => {
     await expect(
       page.getByRole("main").getByRole("link", { name: "Sign in", exact: true }),
     ).toHaveAttribute("href", "/sign-in?next=/submit");
+    await expectAccessible(page);
 
     expect((await submit(request, { text: flyer(marker) })).status()).toBe(401);
     const crew = await crewApi(playwright);
@@ -156,6 +159,7 @@ test.describe("submissions.create", () => {
     await expect(page.getByLabel("Paste the flyer or the post")).toHaveAccessibleDescription(
       /Paste a link to the event, or its text \(at least a couple of lines\)\./,
     );
+    await expectAccessible(page);
   });
 
   test("at most 10 events a member an hour", async ({ request, playwright }) => {

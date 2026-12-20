@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 import { addEvent } from "./data.ts";
 import { createNote, follow, go, newMember, peopleOf, profileOf, signedOut } from "./members.ts";
@@ -44,6 +45,7 @@ test.describe("account.delete", () => {
     await expect(
       page.getByText("Nothing yet. Look for the bell on events, clubs and fields."),
     ).toBeVisible();
+    await expectAccessible(page);
     const after = await profileOf(page.request);
     expect(after.calendarUrl).not.toBe(before.calendarUrl);
     expect((await page.request.get(`${API}/notes/${note.id}`)).status()).toBe(404);

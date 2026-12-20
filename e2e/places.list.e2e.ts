@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 
 // docs/bits/places.list.md: /places lists every field and track, with a search (name, town,
@@ -22,12 +23,14 @@ test.describe("places.list", () => {
       page.getByRole("heading", { level: 1, name: "Where to fly and race." }),
     ).toBeVisible();
     await expect(page.getByText(`${places.length} places.`, { exact: false })).toBeVisible();
+    await expectAccessible(page);
 
     const search = page.getByLabel("Search places, cities and clubs");
     await search.fill("markham");
     await expect(card(page, "Markham Park")).toContainText("Flying field · FRIA");
     await expect(card(page, "Markham Park")).toContainText("Sunrise, Broward County");
     await expect(card(page, "Coral Springs RC Track")).toHaveCount(0);
+    await expectAccessible(page);
 
     await search.fill("coral springs");
     await expect(card(page, "Coral Springs RC Track")).toContainText("Car track");
@@ -49,6 +52,7 @@ test.describe("places.list", () => {
     await expect(card(page, "West Delray Regional Park car track")).toBeVisible();
     await expect(card(page, "Markham Park")).toHaveCount(0);
     for (const each of await cards(page).all()) await expect(each).toContainText("Car track");
+    await expectAccessible(page);
 
     await kinds.getByRole("button", { name: "Everything" }).click();
     await kinds.getByRole("button", { name: "FAA-recognised (FRIA)" }).click();
@@ -87,6 +91,7 @@ test.describe("places.list", () => {
       const first = cards(page).first();
       await expect(first.getByRole("link")).toHaveText("Coral Springs RC Track");
       await expect(first).toContainText("· 0 mi");
+      await expectAccessible(page);
       expect(sent.filter((line) => /26\.24|80\.25/.test(line))).toEqual([]);
 
       await page.getByRole("button", { name: "Back to A–Z" }).click();

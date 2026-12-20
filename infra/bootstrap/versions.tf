@@ -1,4 +1,4 @@
-# One-time setup of the AWS account, run by an admin from a laptop (docs/DEPLOY.md): the deploy role
+# One-time setup of the AWS account, run by an admin from a laptop (docs/DEPLOY.md): the roles
 # GitHub Actions uses, the container registries and the state bucket's settings.
 terraform {
   required_version = ">= 1.11.0"
@@ -6,7 +6,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "6.73.0"
+      version = "6.74.0"
     }
   }
 

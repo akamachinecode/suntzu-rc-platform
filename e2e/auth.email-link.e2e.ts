@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { linkIn, waitForMail } from "./mail.ts";
 import { newEmail } from "./people.ts";
 import { API } from "./env.ts";
@@ -12,9 +13,11 @@ test.describe("auth.email-link", () => {
     const email = newEmail("link");
     const since = new Date();
     await page.goto("/sign-in?next=/me");
+    await expectAccessible(page);
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await expectAccessible(page);
 
     const mail = await waitForMail(email, "sign-in", since);
     expect(mail.subject).toBe("Your SunTzu RC sign-in link");

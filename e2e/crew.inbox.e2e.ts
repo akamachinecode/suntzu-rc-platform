@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { crewMessages, inboxItem, openCrewConsole, sendMessage } from "./forms.ts";
@@ -35,12 +36,14 @@ test.describe("crew.inbox", () => {
     await expect(
       item.getByRole("link", { name: "https://example.com/my-trainer" }),
     ).toHaveAttribute("href", "https://example.com/my-trainer");
+    await expectAccessible(page);
 
     // The button says whose message it is to screen readers ("Mark as handled: <name>").
     await item.getByRole("button", { name: new RegExp(`^Mark as handled\\W+${name}$`) }).click();
     // Handled messages stay in the list, without the button.
     await expect(item.getByRole("button", { name: /Mark as handled/ })).toHaveCount(0);
     await expect(item).toBeVisible();
+    await expectAccessible(page);
     await page.reload();
     await expect(
       inboxItem(page, body).getByRole("button", { name: /Mark as handled/ }),
@@ -122,6 +125,7 @@ test.describe("crew.inbox", () => {
     await page.goto("/crew");
     await expect(page.getByRole("heading", { level: 1, name: "Crew only" })).toBeVisible();
     await expect(page.getByText(body)).toHaveCount(0);
+    await expectAccessible(page);
 
     // Still waiting for the crew.
     const check = await crewApi(playwright);

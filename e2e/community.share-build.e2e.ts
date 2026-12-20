@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, unique } from "./data.ts";
 import { CREW_INBOX } from "./env.ts";
 import { crewMessages, inboxItem, mailsWith, openCrewConsole, waitForMailWith } from "./forms.ts";
@@ -43,6 +44,7 @@ test.describe("community.share-build", () => {
     await expect(page.getByRole("status")).toHaveText(
       "Thanks! We'll read it and get in touch before anything goes live.",
     );
+    await expectAccessible(page);
 
     const mail = await waitForMailWith(CREW_INBOX, build.story);
     expect(mail.subject).toBe(`New build on SunTzu RC: ${build.model}`);
@@ -80,6 +82,7 @@ test.describe("community.share-build", () => {
     await expect(
       page.getByRole("checkbox", { name: /It's my own work/ }),
     ).toHaveAccessibleDescription(/We need your OK to publish it\./);
+    await expectAccessible(page);
 
     // A good link, still without the OK.
     await page.getByLabel("Link to photos or video (optional)").fill("https://example.com/crawler");

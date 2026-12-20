@@ -121,7 +121,8 @@ const BANDS: Record<ServiceId, { tone: string; plate?: Plate; shortcuts?: Shortc
 export default function LearnPage() {
   return (
     <>
-      <header className="mx-auto grid max-w-7xl gap-12 px-5 pt-14 pb-20 sm:px-6 sm:pt-24 md:grid-cols-[1.2fr_1fr] md:items-center md:gap-16">
+      {/* overflow-x-clip: the tag springs in from a larger size, which mustn't make a narrow page scroll sideways. */}
+      <header className="mx-auto grid max-w-7xl gap-12 overflow-x-clip px-5 pt-14 pb-20 sm:px-6 sm:pt-24 md:grid-cols-[1.2fr_1fr] md:items-center md:gap-16">
         <div>
           <h1 className="font-wide text-display leading-[0.92] font-black tracking-tight text-balance">
             Learn RC with people who{" "}

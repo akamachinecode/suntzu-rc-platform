@@ -1,0 +1,289 @@
+name: Staging
+
+# Staging shows main plus every open pull request labelled "staging" whose Checks passed, merged together
+# (docs/DEPLOY.md). It runs when main changes, and when a label or a finished Checks asks for it
+# (staging-label.yml, and "Show on staging" in ci.yml). The inputs below are switches: what staging shows
+# always comes from the labels, never from whoever starts the run.
+#
+#   Compose        merges main and the labelled pull requests, without running any of it
+#   Deploy / …     deploy.yml: builds that source where there are no deploy credentials, then deploys it
+#                  with main's infra/
+#   Back to main   a composition that failed is replaced by main alone
+#   Report         one comment on each pull request: it's on staging, or why not
+#   Reset staging's data
+#                  only when "reset_data" asks for it, after a deploy that succeeded: staging's content
+#                  replaced with production's, its people made up (docs/DEPLOY.md, "Reset staging's data")
+#
+# A project without infra/staging.tfvars.json has no staging: the run ends at its first step.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      main_only:
+        description: Show main alone, without the pull requests labelled staging
+        type: boolean
+        default: false
+      reset_data:
+        description: "Reset staging's data after the deploy: production's content now, made-up people, never a person's data"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Compose
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # the open pull requests and their labels
+      actions: read # which of their commits passed Checks
+    outputs:
+      staging: ${{ steps.staging.outputs.exists }}
+      tag: ${{ steps.compose.outputs.tag }}
+      pull_requests: ${{ steps.pack.outputs.pull_requests }}
+    steps:
+      - name: Is there a staging?
+        id: staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Staging is main plus the labelled pull requests, so this workflow only runs on main, and this run is on $GITHUB_REF. To show a branch, open a pull request and label it staging."
+            exit 1
+          fi
+          if error=$(gh api "repos/$GITHUB_REPOSITORY/contents/infra/staging.tfvars.json?ref=$GITHUB_SHA" --silent 2>&1); then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s' "$error" | grep -q 'HTTP 404'; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "This project has no staging (no \`infra/staging.tfvars.json\`), so there is nothing to deploy. Production is published from Actions → Publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Couldn't look for infra/staging.tfvars.json: $error"
+            exit 1
+          fi
+
+      # main at this run's commit, with its whole history: the pull requests are merged onto it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The script is main's, and it only merges: it never installs or runs what a pull request brings.
+      # It writes staging.json (what is shown, what was left out and why) and the merged source.
+      - name: Merge main and the labelled pull requests
+        id: compose
+        if: steps.staging.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN_ONLY: ${{ inputs.main_only }}
+        run: |
+          args=(--out "$RUNNER_TEMP/staging")
+          if [ "$MAIN_ONLY" = true ]; then args+=(--main-only); fi
+          node .github/pipeline/compose.ts "${args[@]}"
+
+      # One file, so the source keeps its hidden files and its file modes. Only the files travel, not .git.
+      - name: Pack the source
+        id: pack
+        if: steps.staging.outputs.exists == 'true'
+        env:
+          TAG: ${{ steps.compose.outputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            echo "::error::The composition has no image tag."
+            exit 1
+          fi
+          tar -C "$RUNNER_TEMP/staging/src" --exclude=./.git -cf "$RUNNER_TEMP/staging/source.tar" .
+          echo "pull_requests=$(jq '.included | length' "$RUNNER_TEMP/staging/staging.json")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          name: staging
+          path: ${{ runner.temp }}/staging/staging.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          name: source
+          path: ${{ runner.temp }}/staging/source.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: compose
+    if: needs.compose.outputs.staging == 'true'
+    # The most deploy.yml's jobs may ask for. A job that builds never gets a deploy role: only "Deploy to
+    # staging" takes the one of its environment.
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      stage: staging
+      tag: ${{ needs.compose.outputs.tag }}
+      source: source
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  # A composition with pull requests in it that fails to build or to deploy must not leave staging broken:
+  # this starts Staging again with main alone. A run of main alone that fails starts nothing, and neither
+  # does a build that a newer run replaced (it was cancelled, it didn't fail), nor a run that a newer one
+  # already follows.
+  fallback:
+    name: Back to main
+    needs: [compose, deploy]
+    if: ${{ !cancelled() && needs.compose.result == 'success' && needs.deploy.result == 'failure' && needs.compose.outputs.pull_requests != '' && needs.compose.outputs.pull_requests != '0' && inputs.main_only != true }}
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      actions: write # to read Staging's runs and start staging.yml again, and nothing else
+    steps:
+      - name: Start Staging with main alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/staging.yml/runs?branch=main&per_page=20" \
+            --jq "[.workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER)] | length")
+          if [ "$newer" != 0 ]; then
+            echo "This composition failed, and a newer Staging run has already started: it decides what staging shows." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run staging.yml --repo "$GITHUB_REPOSITORY" --ref main -f main_only=true
+          echo "This composition failed, so staging goes back to main alone: a new Staging run has started. Each pull request's comment says why it isn't shown." >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Report
+    needs: [compose, deploy]
+    if: ${{ !cancelled() && needs.compose.result == 'success' && needs.compose.outputs.staging == 'true' }}
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # how each job of this run ended
+      pull-requests: write # the comment on each pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staging
+          path: ${{ runner.temp }}/staging
+
+      # One comment per pull request, edited in place, and the composition in this run's summary. The jobs
+      # of deploy.yml are read by name ("Deploy / Build the website"…): a stack only has the ones it builds.
+      - name: Comment on each pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | "\(.name)\t\(.conclusion // "cancelled")"')
+          result() { printf '%s\n' "$jobs" | awk -F'\t' -v name="$1" '$1 == name || substr($1, length($1) - length(name) - 2) == " / " name { print $2; exit }'; }
+          deploy=$(result 'Deploy to staging')
+          website=$(result 'Build the website')
+          images=$(result 'Build the images')
+          args=(--staging "$RUNNER_TEMP/staging/staging.json" --deploy "${deploy:-skipped}")
+          if [ -n "$website" ]; then args+=(--website "$website"); fi
+          if [ -n "$images" ]; then args+=(--images "$images"); fi
+          node .github/pipeline/report.ts "${args[@]}"
+
+  # "Reset staging's data" (docs/DEPLOY.md; golden rule 11): production's content at this moment replaces
+  # staging's, and the project makes up its people. A job of its own, after a deploy that succeeded: a reset
+  # that fails is red with its reason, and staging keeps what was just deployed (the load is all or nothing).
+  reset:
+    name: Reset staging's data
+    needs: [compose, deploy]
+    if: ${{ !cancelled() && inputs.reset_data == true && needs.deploy.result == 'success' }}
+    # On demand (spot=false) on RunsOn: it waits for a task in production and one in staging.
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}/spot=false', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 75
+    # Staging's deploy role: it may start production's export (infra/content.tf) and staging's load
+    # (infra/reset.tf), and nothing else of production's.
+    environment: staging
+    # The same group as "Deploy to staging": two resets never run at once, nor one during a staging deploy,
+    # and one that started is never cancelled. GitHub keeps one job waiting per group: a reset still waiting
+    # when another staging deploy or reset arrives is cancelled, and staging keeps its data (start it again).
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC: short-lived AWS credentials for staging's deploy role, no access keys stored in GitHub
+    env:
+      AWS_REGION: us-east-2
+    steps:
+      # main at this run's commit: its scripts, and its infra/ for Terraform's outputs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Can this stack reset its data?
+        id: reset
+        run: |
+          if [ -f .github/pipeline/content.ts ] && [ -f infra/reset.tf ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Data not reset::This stack has no step that resets staging's data yet. Its data is unchanged."
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.reset.outputs.exists == 'true'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        if: steps.reset.outputs.exists == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.reset.outputs.exists == 'true'
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      # Reads only: how to start staging's load task (infra/reset.tf), null when "reset_allowed" is false.
+      - name: Read how to start the load
+        if: steps.reset.outputs.exists == 'true'
+        working-directory: infra
+        env:
+          TF_IN_AUTOMATION: "1"
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config="bucket=rc-landing-tfstate-${account}"
+          terraform workspace select staging
+          terraform output -json content_load > "$RUNNER_TEMP/content-load.json"
+
+      # Refuses, changing nothing, when infra/staging.tfvars.json says "reset_allowed": false. The summary
+      # records who asked, production's content as of when, and rows per table; a failure, its reason.
+      - name: Replace staging's content with production's
+        if: steps.reset.outputs.exists == 'true'
+        env:
+          REQUESTED_BY: ${{ github.triggering_actor }}
+        run: node .github/pipeline/content.ts reset --project rc-landing --requested-by "$REQUESTED_BY" --load "$RUNNER_TEMP/content-load.json"

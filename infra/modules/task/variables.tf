@@ -71,3 +71,9 @@ variable "policy_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "permissions_boundary" {
+  description = "Permissions boundary of every role this module creates: staging's (infra/boundary.tf) in every stage but production, where it's null."
+  type        = string
+  default     = null
+}

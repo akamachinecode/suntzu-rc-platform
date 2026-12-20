@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { expectStatus, longDate, newMember, publicEvent } from "./organisers.ts";
@@ -28,6 +29,7 @@ test.describe("crew.add-event", () => {
     await form.getByRole("button", { name: "Publish event" }).click();
 
     await expect(form.getByRole("status")).toContainText("Published.");
+    await expectAccessible(page);
     await form.getByRole("link", { name: "See it" }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page.getByText(longDate(day), { exact: true }).first()).toBeVisible();
@@ -39,6 +41,7 @@ test.describe("crew.add-event", () => {
       "href",
       "https://example.com/flyer-open-day",
     );
+    await expectAccessible(page);
 
     // Anyone reads it, without the crew deciding anything.
     const slug = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -73,6 +76,7 @@ test.describe("crew.add-event", () => {
     await expect(form.getByLabel("Name")).toHaveValue(name);
     await expect(form.getByLabel("First day")).toHaveValue(inDays(30));
     await expect(form.getByLabel("Or where, in words")).toHaveValue("Ocala, FL");
+    await expectAccessible(page);
 
     // Fixed, it publishes.
     await lastDay.fill(inDays(31));

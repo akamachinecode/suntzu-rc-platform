@@ -2,6 +2,7 @@
 
 - **Trigger:** a visitor submits the form on `/contact` (topics: lessons, event, correction…).
 - **Who:** anyone.
+- **Screen:** `/contact`
 - **Path:** `apps/app/src/app/(site)/contact/contact-form.tsx` → Server Action `submitContact` (`contact/actions.ts`, Zod) → `POST /messages` (see `messages.create`).
 - **Data:** writes a `messages` row for the crew's inbox (and emails `CREW_INBOX` when set).
 - **Rules:** name, email, a topic from the list (`TOPICS`) and a message of at least 10 characters, checked by the Server Action and again by the API (`messageInput`). `/contact?topic=<topic>` preselects the topic (the event page's "Tell us" link uses `correction`). Turnstile in production (`messages.create`).

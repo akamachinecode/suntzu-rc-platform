@@ -1,0 +1,10 @@
+{
+  "src/components/figures/swashplate/live.tsx": {
+    "jsx-a11y/no-noninteractive-element-interactions": {
+      "count": 1
+    },
+    "jsx-a11y/no-noninteractive-tabindex": {
+      "count": 1
+    }
+  }
+}

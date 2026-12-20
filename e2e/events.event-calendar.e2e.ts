@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { AN_EVENT, editEvent, vevent, word } from "./public.ts";
 
@@ -24,6 +25,7 @@ test.describe("events.event-calendar", () => {
     await page.getByRole("link", { name: "Add to calendar" }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe(`${event.slug}.ics`);
+    await expectAccessible(page);
 
     const ics = readFileSync(await download.path(), "utf8");
     expect(ics).toMatch(/^BEGIN:VCALENDAR\r?\n/);
@@ -56,6 +58,7 @@ test.describe("events.event-calendar", () => {
     await page.goto(`/events/${event.slug}`);
     await expect(page.getByText("The organiser hasn't announced dates yet.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Add to calendar" })).toHaveCount(0);
+    await expectAccessible(page);
     expect((await request.get(`/events/${event.slug}/calendar.ics`)).status()).toBe(404);
   });
 

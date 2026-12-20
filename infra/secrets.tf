@@ -12,10 +12,10 @@ locals {
     CREW_EMAILS = "crew-emails"
     # Where the crew hears about new messages and "try it" requests.
     CREW_INBOX = "crew-inbox"
-    # "Continue with Google": both, plus google-client-id turns the button on (deploy.yml).
+    # "Continue with Google": both, plus app_public.google_sign_in in infra/<stage>.tfvars.json.
     GOOGLE_CLIENT_ID     = "google-client-id"
     GOOGLE_CLIENT_SECRET = "google-client-secret"
-    # Cloudflare Turnstile on public forms (its public site key is turnstile-site-key, deploy.yml).
+    # Cloudflare Turnstile on public forms (its public site key is app_public in infra/<stage>.tfvars.json).
     TURNSTILE_SECRET_KEY = "turnstile-secret-key"
   }
 

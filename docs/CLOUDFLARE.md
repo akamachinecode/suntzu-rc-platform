@@ -27,6 +27,7 @@ Cloudflare is the front door of every Itaca project and AWS is the house: everyt
 | Security → Bots                       | Bot Fight Mode                  | On for websites only. **Off on zones with an API**: no rule can skip it and it breaks webhooks and mobile apps |
 | Rules → Settings → Managed Transforms | Add security headers            | On                                                                                                             |
 | Rules → Transform Rules               | Origin lock header              | See "Origin lock" below                                                                                        |
+| Caching → Cache Rules                 | Resized pictures                | Projects with an app: see "Caching the app's pictures" below                                                   |
 | Analytics & Logs → Logpush            | HTTP requests + firewall events | To an S3 bucket in the client's AWS account, with a health notification                                        |
 | Zero Trust → Access                   | Applications                    | In front of admin areas and staging (free for up to 50 users)                                                  |
 
@@ -36,9 +37,13 @@ Public forms use [Turnstile](https://developers.cloudflare.com/turnstile/) (free
 
 ## Email (Amazon SES)
 
-- **SPF:** a custom MAIL FROM subdomain in SES (MX + SPF records) so SPF aligns with the domain.
-- **DKIM:** SES Easy DKIM, three CNAME records, DNS only.
-- **DMARC:** a `_dmarc` TXT record starting at `p=none`, moving to `quarantine` and then `reject` once reports are clean, with reports sent to Cloudflare's DMARC Management.
+The system's emails never come from the bare domain, which carries the client's own mail (Microsoft 365, Google…). Each stage sends from its own subdomain: `no-reply@notifications.<domain>` in production and `no-reply@<stage>.notifications.<domain>` in the others. Their bounces and complaints then build that subdomain's reputation, not the client's. Where the project has `infra/modules/email`, Terraform makes it with each stage, with these records, all DNS only (grey):
+
+- **DKIM:** SES Easy DKIM (2048-bit): three CNAME records, `<token>._domainkey.<subdomain>` → `<token>.dkim.amazonses.com`.
+- **SPF:** a custom MAIL FROM domain, `bounce.<subdomain>`: an MX to `feedback-smtp.us-east-2.amazonses.com` and a TXT `v=spf1 include:amazonses.com -all`. SPF then aligns with the sender as well as DKIM.
+- **DMARC:** on the bare domain, a `_dmarc` TXT record starting at `p=none`, moving to `quarantine` and then `reject` once reports are clean, with reports sent to Cloudflare's DMARC Management. It covers the subdomains too: don't add one on them.
+
+SES production access is requested once per AWS account and region (`us-east-2`, `itaca.json`): a new stage's identity needs no new request.
 
 ## Origin lock
 
@@ -49,6 +54,25 @@ Cloudflare only protects traffic that goes through it. Someone who reaches AWS d
 3. In AWS: give the same value to the origin (see "How this project connects" below), then deploy.
 
 Do it in that order: if AWS starts requiring the header before Cloudflare sends it, the site answers 403.
+
+## Caching the app's pictures
+
+The app (Next.js) resizes each picture for each screen size the first time someone asks for it, at `/_next/image?url=…&w=…`, and keeps the result for a day (`images.minimumCacheTTL` in `next.config.ts`). That copy lives in the container, so **every deploy loses it** and the container resizes every picture again, which is slow and costs CPU. Cloudflare doesn't keep them on its own: by default it caches by file extension, and `/_next/image` has none. So every zone with an app needs this rule, once, before go-live:
+
+1. **Caching → Cache Rules → Create rule**, name `Resized pictures`.
+2. **When incoming requests match:** custom filter expression, then **Edit expression** and paste:
+
+   ```
+   (http.request.uri.path eq "/_next/image" and any(http.request.headers["accept"][*] contains "image/webp"))
+   ```
+
+   Next.js sends WebP to browsers that accept it and the original format to the rest, but Cloudflare keeps one copy per address whatever the browser. Caching only the requests that accept WebP keeps that copy WebP; the rare others go to the app.
+
+3. **Cache eligibility:** Eligible for cache.
+4. **Edge TTL:** Use cache-control header if present, bypass cache if not. **Browser TTL:** Respect origin TTL.
+5. Deploy. Check it: open a page with pictures twice, then `curl -sI -H 'Accept: image/webp' "<the picture's /_next/image address>" | grep -i cf-cache-status` says `HIT`. The deploy checks the same after every deploy, to staging and to production ("Pictures cached at Cloudflare" in `.github/workflows/deploy.yml`), and fails until the rule exists.
+
+Cloudflare's Tiered Cache (Smart topology), which makes one Cloudflare location fetch each picture from AWS and the others take it from there, is switched on by Terraform (`infra/cache.tf`). A website without the app (Astro) needs neither: its pictures are files made at build time (`/_astro/…`), which Cloudflare caches by extension.
 
 ## How this project connects
 
@@ -71,7 +95,7 @@ aws ssm put-parameter --overwrite --type SecureString \
   --name /rc-landing/production/origin-verify-header --value <the same value>
 ```
 
-Then deploy (merge to `main` or run the Deploy workflow). From then on, AWS answers 403 to any request that didn't come through Cloudflare. To turn it off again, set the parameter back to `off` and deploy.
+Then publish (**Actions → Publish → Run workflow**; for staging's parameter, merge to `main` or run **Actions → Staging**). From then on, AWS answers 403 to any request that didn't come through Cloudflare. To turn it off again, set the parameter back to `off` and deploy. Staging's sleep keeps it. Deleting staging (**Actions → Delete staging**) deletes staging's parameter with it, so it comes back as `off`: set it again once staging is back (`docs/DEPLOY.md`, "Staging asleep and awake").
 
 ## After go-live
 

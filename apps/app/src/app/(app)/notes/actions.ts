@@ -2,6 +2,7 @@
 
 import { noteInput } from "@workspace/shared";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getApi } from "@/lib/api";
 import { typedValues } from "@/lib/typed-values";
@@ -16,7 +17,9 @@ export type NoteFormState = {
 
 /**
  * Pattern for every mutation: validate with the shared schema (fast feedback), then call the API,
- * which validates again and checks the user. Never write to the database from this app.
+ * which validates again and checks the user. Never write to the database from this app. When the API
+ * answers 401, the session ended while the page was open: send the person to sign in, then back here
+ * (bit auth.session-end).
  */
 export async function createNote(_prev: NoteFormState, formData: FormData): Promise<NoteFormState> {
   const parsed = noteInput.safeParse(Object.fromEntries(formData));
@@ -29,7 +32,8 @@ export async function createNote(_prev: NoteFormState, formData: FormData): Prom
     };
   }
   const api = await getApi();
-  const { error } = await api.POST("/notes", { body: parsed.data });
+  const { error, response } = await api.POST("/notes", { body: parsed.data });
+  if (response.status === 401) redirect("/sign-in?next=/notes");
   if (error) {
     return {
       status: "error",
@@ -43,6 +47,7 @@ export async function createNote(_prev: NoteFormState, formData: FormData): Prom
 
 export async function deleteNote(id: string): Promise<void> {
   const api = await getApi();
-  await api.DELETE("/notes/{id}", { params: { path: { id } } });
+  const { response } = await api.DELETE("/notes/{id}", { params: { path: { id } } });
+  if (response.status === 401) redirect("/sign-in?next=/notes");
   revalidatePath("/notes");
 }

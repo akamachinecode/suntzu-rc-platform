@@ -2,6 +2,7 @@
 
 - **Trigger:** "Confirm details" under "Your fields and tracks" on the club dashboard (`/organise/<club>`).
 - **Who:** the club's verified organisers; anyone else gets 403 (401 signed out).
+- **Screen:** `/organise/[host]`
 - **Path:** `organise/[host]/page.tsx` → `confirmPlace` (`organise/[host]/actions.ts`, `placeConfirm`) → `POST /organise/{host}/places/{slug}/confirm` → `OrganiseService.confirmPlace`.
 - **Data:** writes `places.access`, `notes` and `verified_at` (now). The place's page then says how to visit ("How to visit: guests welcome"), shows the notes and "last checked" with today's date.
 - **Rules:** only the club's own places (not another club's, nor a place no club runs); who can use it is one of open to everyone, guests welcome, members only, ask first.

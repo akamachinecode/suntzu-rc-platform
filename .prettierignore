@@ -14,3 +14,12 @@ apps/docs/.source/
 # Vendored Anatomy kit (MIT, github.com/wheresryan22/anatomy) and the skill itself.
 apps/app/src/components/iso/
 .claude/
+# Known problems lists, written by ESLint and `pnpm baseline:*` (e2e/baseline.ts).
+eslint-suppressions.json
+e2e/a11y-baseline.json
+e2e/bits-baseline.json
+# Written by `pnpm docs:architecture`, and compared byte for byte by `pnpm check:architecture`.
+docs/architecture/architecture.json
+# Claude Code's worktrees: other checkouts of this repository, each with its own checks. Git skips them
+# through .git/info/exclude, which Prettier doesn't read.
+.claude/worktrees/

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { addEvent, runJob, unique, ZIP_CODES } from "./data.ts";
 import { API, APP } from "./env.ts";
 import {
@@ -15,6 +15,7 @@ import { inbox, waitForMail } from "./mail.ts";
 // docs/bits/notify.digest.md: `pnpm notify digest` (Thursdays on its own) emails each member who
 // asked for "this weekend near you" and gave a ZIP code the weekend's events within their distance
 // and disciplines, nearest first, up to ten; nobody gets an empty one.
+// a11y: none — a scheduled job that sends emails; no screen
 test.describe("notify.digest", () => {
   // The census loads ZIP codes from the Census Bureau; the tests load two of them (jobs.ts).
 

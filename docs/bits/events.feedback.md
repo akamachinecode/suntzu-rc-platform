@@ -2,6 +2,7 @@
 
 - **Trigger:** "Were you there? Was this information right?" on the page of an event that is over (held, or its last day has passed in its own time zone): "Yes" or "Something was off", an optional note, "Send".
 - **Who:** anyone.
+- **Screen:** `/events/[slug]`
 - **Path:** event page (`apps/app/src/components/events/event-feedback.tsx`) → Server Action `sendFeedback` (`apps/app/src/app/(site)/events/[slug]/actions.ts`) → `POST /events/{slug}/feedback` (`feedbackInput`) → Turnstile → `InboxService.feedback` → `feedback`. The crew reads it on `/crew` (`crew.feedback`).
 - **Data:** writes `feedback` (yes or no, optional note). Anonymous: nothing about who sent it.
 - **Rules:** only published events (404 otherwise); a yes or no and a note of up to 1000 characters (400 otherwise); no session needed. Upcoming events don't ask.

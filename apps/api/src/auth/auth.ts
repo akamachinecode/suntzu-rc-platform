@@ -106,6 +106,13 @@ export function createAuth(db: Database) {
       },
     },
     advanced: {
+      // Counts attempts per visitor. Behind Cloudflare and the load balancer, X-Forwarded-For has two
+      // addresses and Better Auth takes none, so every visitor would share one count (anyone could
+      // lock everyone out of signing in). CF-Connecting-IP is the visitor's: the load balancer only
+      // takes Cloudflare's addresses. Locally Better Auth uses 127.0.0.1.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      // One cookie name per stage (env.ts), so staging and production sessions never collide.
+      cookiePrefix: env.AUTH_COOKIE_PREFIX,
       crossSubDomainCookies: env.COOKIE_DOMAIN
         ? { enabled: true, domain: env.COOKIE_DOMAIN }
         : undefined,

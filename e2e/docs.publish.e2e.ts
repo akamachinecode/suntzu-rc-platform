@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 
 // docs/bits/docs.publish.md: the docs portal is the repository's own documents, built into a static
 // site (apps/docs/out) that .github/workflows/docs.yml uploads to GitHub Pages as it is. The
@@ -76,6 +77,7 @@ test.describe("docs.publish", () => {
         page.getByRole("complementary").getByText(section, { exact: true }).first(),
       ).toBeVisible();
     }
+    await expectAccessible(page);
   });
 
   test("a link between documents leads to the other document's page", async ({ page }) => {
@@ -83,12 +85,14 @@ test.describe("docs.publish", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: titleOf("docs/bits/README.md") }),
     ).toBeVisible();
+    await expectAccessible(page);
     // The catalog links to ./notify.digest.md: in the portal, that document's page.
     await page.getByRole("main").getByRole("link", { name: "notify.digest", exact: true }).click();
     await expect(page).toHaveURL(`${portal}/bits/notify-digest/`);
     await expect(
       page.getByRole("heading", { level: 1, name: titleOf("docs/bits/notify.digest.md") }),
     ).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("a link to something that isn't a document goes to the file on GitHub", async ({ page }) => {
@@ -105,6 +109,7 @@ test.describe("docs.publish", () => {
     await expect(
       page.getByRole("link", { name: "apps/docs", exact: true }).first(),
     ).toHaveAttribute("href", `${repository}/tree/main/apps/docs`);
+    await expectAccessible(page);
   });
 
   test("from the home page, every page can be reached and no link leads nowhere", async ({

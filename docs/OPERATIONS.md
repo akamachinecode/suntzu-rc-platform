@@ -14,9 +14,9 @@ See the Quick start in [`README.md`](../README.md). SunTzu RC also has:
 
 ## Deploy and roll back
 
-- **Deploy:** merging to `main` deploys production; `staging` from **Actions → Deploy**. Details in [`DEPLOY.md`](./DEPLOY.md). Nothing is deployed yet: going live is the owner's checklist in [`LAUNCH.md`](./LAUNCH.md).
+- **Deploy:** merging to `main` deploys staging; a person publishes production with **Actions → Publish → Run workflow**, after the release suite passed on that commit. Details in [`DEPLOY.md`](./DEPLOY.md). Production isn't deployed yet: going live is the owner's checklist in [`LAUNCH.md`](./LAUNCH.md).
 - **Run a job by hand** (`setup`, `engine`, `notify`, `census`): **Actions → Run a task**. Their schedules are in `infra/jobs.tf`.
-- **Roll back:** revert the change on `main` (`git revert <commit>` in a pull request) and let the normal deploy run. Never change production by hand.
+- **Roll back:** Publish with **Roll back** set to a commit or release tag that was in production before ([`DEPLOY.md`](./DEPLOY.md), "Publish"), or revert the change on `main` (`git revert <commit>` in a pull request) and publish that. Never change production by hand.
 - **Docs portal** (https://akamachinecode.github.io/suntzu-rc-platform/): published by `.github/workflows/docs.yml` whenever a document changes on `main` (bit `docs.publish`). To publish again by hand: **Actions → Docs portal → Run workflow**. A failed build leaves the previous version online. Rolling back works the same way: revert on `main`.
 
 ## Access
@@ -42,6 +42,8 @@ Variable names are listed in the `.env.example` files. Real values live in AWS S
 ## Keeping dependencies current
 
 SunTzu RC's own rule (see `DECISIONS.md`, 2026-10-22): always the latest stable release, once it is at least one day old. Security fixes first: a high or critical advisory gets fixed the day it appears. `pnpm audit` should report nothing; known exceptions are listed with a reason in `pnpm-workspace.yaml`.
+
+Dependabot opens update pull requests once a month, grouped in at most two, and security updates as soon as an advisory lands. CI runs `pnpm audit`. Merge them when CI is green, security updates first. If an update breaks something, fix it in that pull request rather than skipping it.
 
 ## Monitoring
 
@@ -209,7 +211,8 @@ The load balancer itself answered 502, 503 or 504: no healthy container, a conta
 A new version never passed its health check and ECS rolled back to the previous one. Users keep the previous version.
 
 1. The Deploy run in GitHub Actions links to the logs; the reason is in the new container's last lines.
-2. Fix it in a new pull request. Nothing to roll back.
+2. **A failed migration** looks like this: in the task, the `migrate` container stopped with a non-zero exit code and the `api` container never started. Its lines are in the same log group, streams `migrate/…`. ECS retries a few tasks, then the circuit breaker rolls the service back to the previous task definition: the database keeps whatever the failed migration did before failing (each migration runs in a transaction, so usually nothing).
+3. Fix it in a new pull request. Nothing to roll back in ECS. If a migration half-applied outside a transaction, fix the database by hand with Itaca engineering before the next deploy.
 
 #### Job failed
 
@@ -260,6 +263,21 @@ RDS reported a failover, a failure, a maintenance or low storage. Maintenance an
 The AWS bill of the month reached, or is forecast to reach, `monthly_budget`.
 
 1. AWS console → Billing → **Cost Explorer**, grouped by service. Common causes: a stage nobody uses, logs or traces growing with traffic (`trace_sample_ratio`), data transfer.
+
+#### Email bounce rate
+
+5% or more of the emails sent from this AWS account bounced (the address doesn't exist, or its mailbox refuses mail). AWS reviews the account at 5% and may pause its sending at 10%: then nobody receives a sign-in code, an invitation or a notice. SES counts every stage's emails together, so only production has this alarm.
+
+1. SES → **Reputation metrics** shows the rate; it falls as good emails go out.
+2. Logs Insights, from a few hours before the alarm: what was sent, and by which bit. Usual causes: an old or mistyped address in an invitation, or a form someone fills in with made-up addresses (check its bot protection and rate limits).
+3. If it keeps climbing, stop the sender that causes it and ask Itaca engineering.
+
+#### Email complaint rate
+
+0.1% or more of the emails sent from this AWS account were reported as spam by the people who got them. AWS reviews the account at 0.1% and may pause its sending at 0.5%. Like the bounce rate, it counts every stage's emails, and only production has the alarm.
+
+1. The project only sends emails people asked for (a sign-in link or code, alerts and digests they turned on, each with a one-click unsubscribe, club reports, a copy of their own message), so a rise usually means someone uses a form to send to others, or a digest reaches people who forgot they asked for it: look in the logs for many requests to unrelated addresses, and check the form's bot protection and rate limits.
+2. Ask Itaca engineering if it doesn't settle within a day.
 
 ## Performance
 

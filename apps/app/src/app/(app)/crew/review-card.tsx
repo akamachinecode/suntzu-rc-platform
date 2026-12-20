@@ -91,9 +91,11 @@ export function ReviewCard({ review }: { review: CrewReview }) {
         <p className="text-sm text-muted-foreground">{review.note}</p>
       </header>
 
+      {/* Groups, not landmarks: every card has the same two, and the crew console lists many cards. */}
       <div className="grid gap-5 lg:grid-cols-2">
         {fields ? (
-          <section
+          <div
+            role="group"
             aria-label="What the source says"
             className="rounded-lg border-2 border-foreground bg-background p-4"
           >
@@ -124,10 +126,11 @@ export function ReviewCard({ review }: { review: CrewReview }) {
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
             ) : null}
-          </section>
+          </div>
         ) : null}
 
-        <section
+        <div
+          role="group"
           aria-label="What we publish"
           className="rounded-lg border-2 border-foreground bg-background p-4"
         >
@@ -154,17 +157,20 @@ export function ReviewCard({ review }: { review: CrewReview }) {
             <p className="mt-3 text-sm">No event yet.</p>
           )}
           {proposal.length ? (
-            <dl className="mt-4 grid gap-1 text-sm">
+            <div className="mt-4 grid gap-1 text-sm">
               <p className="font-semibold">Proposed change</p>
-              {proposal.map(([key, value]) => (
-                <div key={key} className="grid grid-cols-[7rem_1fr] gap-2">
-                  <dt>{FIELD_LABELS[key] ?? key}</dt>
-                  <dd className="font-semibold break-words">{readValue(key, value)}</dd>
-                </div>
-              ))}
-            </dl>
+              {/* Only <dt>/<dd> pairs (in a <div>) inside a <dl>: the heading sits above it. */}
+              <dl className="grid gap-1">
+                {proposal.map(([key, value]) => (
+                  <div key={key} className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt>{FIELD_LABELS[key] ?? key}</dt>
+                    <dd className="font-semibold break-words">{readValue(key, value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           ) : null}
-        </section>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3">

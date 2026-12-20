@@ -1,0 +1,125 @@
+name: Staging sleep
+
+# Staging sleeps when nobody uses it (docs/DEPLOY.md, "Staging asleep and awake"): its containers go to 0
+# and its database stops, so it costs a fraction of being awake. Everything Terraform made stays, and the
+# next staging deploy wakes it in about 10 minutes. It never deletes anything (that's "Delete staging",
+# staging-off.yml, by hand), and never touches production.
+#
+#   Should staging sleep?   sleep.ts check: from the button, always; every night, after `sleep_days` days
+#                           (infra/staging.tfvars.json, 3 if it isn't there; 0 never) without a successful
+#                           staging deploy, and never while one runs
+#   Put staging to sleep    sleep.ts sleep, with staging's deploy role: only what's still awake (alarm
+#                           actions, scheduled jobs, containers, the database), so a night when staging is
+#                           already asleep changes nothing, except a database AWS started again after 7 days
+#
+# Any staging deploy wakes it: a push to main, a change of the staging label, or Actions → Staging → Run
+# workflow. A project without infra/staging.tfvars.json has no staging: the run ends at its first step.
+on:
+  schedule:
+    - cron: "27 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+
+jobs:
+  check:
+    name: Should staging sleep?
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # Staging's runs and their jobs
+    outputs:
+      sleep: ${{ steps.decide.outputs.sleep }}
+    steps:
+      - name: Is there a staging?
+        id: staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if error=$(gh api "repos/$GITHUB_REPOSITORY/contents/infra/staging.tfvars.json?ref=$GITHUB_SHA" --silent 2>&1); then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s' "$error" | grep -q 'HTTP 404'; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "This project has no staging (no \`infra/staging.tfvars.json\`): nothing to put to sleep." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Couldn't look for infra/staging.tfvars.json: $error"
+            exit 1
+          fi
+
+      # main's scripts, and infra/staging.tfvars.json for sleep_days.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/pipeline
+            infra
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # It refuses a run that isn't on main, and writes what it decided, and why, in the summary. sleep_days
+      # comes from main's own infra/staging.tfvars.json; the script checks it's a whole number.
+      - name: Should staging sleep?
+        id: decide
+        if: steps.staging.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          days=$(jq -r '.sleep_days // "" | tostring' infra/staging.tfvars.json)
+          node .github/pipeline/sleep.ts check --sleep-days "$days"
+
+  sleep:
+    name: Put staging to sleep
+    needs: check
+    if: needs.check.outputs.sleep == 'true'
+    # On demand (spot=false) on RunsOn: staging half asleep would still email about what's down.
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}/spot=false', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    # Staging's deploy role (AWS_DEPLOY_ROLE_ARN of the staging environment, which accepts only main). GitHub
+    # lists this job among staging's deployments; the gate of a publish reads Staging's runs, not those.
+    environment: staging
+    # The same group as "Deploy to staging": never in the middle of a staging deploy, and never cancelled.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC: short-lived AWS credentials for staging's deploy role, no access keys stored in GitHub
+    steps:
+      - name: Only main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Staging sleep only runs on main, and this run is on $GITHUB_REF."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/pipeline
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Finds staging by its tags (Stage=staging) and refuses, changing nothing, if anything looks like
+      # production's. The summary lists what it changed.
+      - name: Put staging to sleep
+        run: node .github/pipeline/sleep.ts sleep --project rc-landing

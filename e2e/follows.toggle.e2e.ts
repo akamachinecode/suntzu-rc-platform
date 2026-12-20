@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent } from "./data.ts";
 import { follow, followingOf, newMember, peopleOf, signedOut } from "./members.ts";
@@ -22,6 +23,7 @@ test.describe("follows.toggle", () => {
     ).toBeVisible();
     // Following isn't going.
     await expect(page.getByRole("button", { name: "I'm going", pressed: false })).toBeVisible();
+    await expectAccessible(page);
 
     await page.goto("/me");
     const followed = page.getByRole("region", { name: "What you follow" });
@@ -31,6 +33,7 @@ test.describe("follows.toggle", () => {
       followed.getByText("Nothing yet. Look for the bell on events, clubs and fields."),
     ).toBeVisible();
     await expect(followed.getByRole("link", { name: event.name })).toHaveCount(0);
+    await expectAccessible(page);
 
     await page.goto(`/events/${event.slug}`);
     await expect(
@@ -51,11 +54,13 @@ test.describe("follows.toggle", () => {
       await expect(
         page.getByRole("button", { name: "Following", exact: true, pressed: true }),
       ).toBeVisible();
+      await expectAccessible(page);
 
       await page.goto("/me");
       await expect(
         page.getByRole("region", { name: "What you follow" }).getByRole("link", { name }),
       ).toBeVisible();
+      await expectAccessible(page);
 
       await page.goto(path);
       await page.getByRole("button", { name: "Following", exact: true, pressed: true }).click();
@@ -132,6 +137,7 @@ test.describe("follows.toggle", () => {
     await page.getByRole("link", { name: "Follow", exact: true }).click();
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- test code: the pattern is built from the test's own data.
     await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=%2Fevents%2F${event.slug}$`));
+    await expectAccessible(page);
 
     const anyone = await signedOut(playwright);
     const url = `${API}/me/follows/event/${event.slug}`;

@@ -2,6 +2,7 @@
 
 - **Trigger:** a calendar app (Apple, Google, Outlook) fetches `/events/calendar.ics`, optionally filtered (`?discipline=air`).
 - **Who:** anyone.
+- **Screen:** none — a calendar app reads the feed; the subscribe links on `/events` belong to `events.list`
 - **Path:** calendar app → `apps/app/src/app/(site)/events/calendar.ics/route.ts` (relays, cached 5 minutes) → `GET /events/calendar.ics` → `EventsService.calendar` → `ics-writer.ts`.
 - **Data:** reads published events with announced dates.
 - **Rules:** cancelled events stay in the feed marked CANCELLED, so subscribers find out. Feeds live on the site's own domain. The relay keeps each feed (each address with its filters) for 5 minutes, so a new or changed event can take that long to reach subscribers.

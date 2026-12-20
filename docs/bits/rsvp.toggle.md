@@ -2,6 +2,7 @@
 
 - **Trigger:** "I'm going" on an event page; pressing "Going" takes it back. Events that are over or cancelled don't offer it.
 - **Who:** signed-in members. For others the button is a link to `/sign-in?next=<this page>`.
+- **Screen:** `/events/[slug]`
 - **Path:** `follow-buttons.tsx` → Server Action `setGoing` (`lib/follow-actions.ts`) → `PUT`/`DELETE /me/going/{slug}` → `MembersService.going`.
 - **Data:** writes `rsvps`; going also follows the event, and taking it back keeps the follow.
 - **Rules:** only the count is public (`GET /people/event/{slug}`, `bit: "follows.count"`), never who. Going twice counts once; only the caller's own "going" changes. The event shows under "Where you're going" on `/me`. Unknown or unpublished events → 404.

@@ -2,6 +2,7 @@
 
 - **Trigger:** "Delete my account" on `/me`, after typing "delete".
 - **Who:** signed-in members, only their own account.
+- **Screen:** `/me`
 - **Path:** `me/page.tsx` form → Server Action `deleteAccount` (`me/actions.ts`) → `DELETE /me` → `MembersService.remove` → `delete from user` (cascades) → the home page (`/?account=deleted`, which shows no message yet), or `/me?delete=failed` with "We couldn't delete your account just now" if the API refused.
 - **Data:** deletes `user` and with it `session`, `account`, `members`, `follows`, `rsvps`, `host_members`, `notifications` and `notes`; `submissions`, `messages`, `try_requests` and `reviews.submitted_by` lose the link to the person.
 - **Rules:** irreversible; contributions to the public catalogue stay without a name. The session ends at once, the public counts drop, and the private calendar link stops working. Signing in again with the same email starts a new, empty account with new secret links.

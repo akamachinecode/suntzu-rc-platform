@@ -50,8 +50,25 @@ locals {
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
 }
 
-# Only this repository's deploy jobs, running in one of the listed GitHub environments, can use it.
+# Three roles for GitHub Actions (docs/AWS-GITHUB-OIDC.md). GitHub signs each job's token with a
+# subject that says where the job runs, and each role accepts one kind of job:
+#   build           a job on main with no environment
+#   deploy_staging  a job in the staging environment, or in one of var.staging_environments
+#   deploy          a job in the production environment
+# A pull request's jobs and another branch's jobs have other subjects, so they get no role. Which
+# branch may use an environment is GitHub's setting, not AWS's: both environments must accept only
+# main (docs/DEPLOY.md).
+locals {
+  github_subjects = {
+    build          = ["${var.github_subject}:ref:refs/heads/main"]
+    deploy_staging = [for environment in concat(["staging"], var.staging_environments) : "${var.github_subject}:environment:${environment}"]
+    deploy         = ["${var.github_subject}:environment:production"]
+  }
+}
+
 data "aws_iam_policy_document" "github" {
+  for_each = local.github_subjects
+
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -69,14 +86,16 @@ data "aws_iam_policy_document" "github" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [for environment in var.github_environments : "${var.github_subject}:environment:${environment}"]
+      values   = each.value
     }
   }
 }
 
+# Production's deploy role. Its address here, its name and its ARN never change, so a project created
+# when one role served every stage keeps its role: only who may assume it narrows to production.
 resource "aws_iam_role" "deploy" {
   name               = "${local.project}-github-deploy"
-  assume_role_policy = data.aws_iam_policy_document.github.json
+  assume_role_policy = data.aws_iam_policy_document.github["deploy"].json
 }
 
 resource "aws_iam_role_policy_attachment" "deploy" {
@@ -84,7 +103,44 @@ resource "aws_iam_role_policy_attachment" "deploy" {
   policy_arn = var.deploy_policy_arn
 }
 
-# Container images, shared by every stage and tagged <stage>-<commit>. Tags can't be overwritten.
+# The deploy role of staging and of any other stage that isn't production. It has the permissions it needs
+# to create a whole stage (by default the same as production's), and staging-guard.tf takes production away
+# from it: it deploys its stages and nothing else.
+resource "aws_iam_role" "deploy_staging" {
+  name               = "${local.project}-github-deploy-staging"
+  assume_role_policy = data.aws_iam_policy_document.github["deploy_staging"].json
+}
+
+resource "aws_iam_role_policy_attachment" "deploy_staging" {
+  role       = aws_iam_role.deploy_staging.name
+  policy_arn = coalesce(var.staging_deploy_policy_arn, var.deploy_policy_arn)
+}
+
+# The build role, for jobs that build images and must never hold a deploy role. Here it can only sign
+# in to the registry, which isn't tied to one repository. Where a project has registries for staging,
+# staging-images.tf lets it push to those and to nothing else.
+resource "aws_iam_role" "build" {
+  name               = "${local.project}-github-build"
+  assume_role_policy = data.aws_iam_policy_document.github["build"].json
+}
+
+data "aws_iam_policy_document" "build" {
+  statement {
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "build" {
+  name   = "registry-sign-in"
+  role   = aws_iam_role.build.id
+  policy = data.aws_iam_policy_document.build.json
+}
+
+# Container images: one registry per image, named <project>-<image>. A tag can't be overwritten, and
+# it starts with its stage (production-<commit>). Each stage's images expire by their own rule, so
+# what another stage pushes here never expires the image production runs: production keeps its last
+# 30, staging's go 14 days after they were pushed, and untagged ones after 7.
 resource "aws_ecr_repository" "image" {
   for_each = toset(local.images)
 
@@ -101,15 +157,41 @@ resource "aws_ecr_lifecycle_policy" "image" {
 
   repository = each.value.name
   policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Keep the last 30 images"
-      selection = {
-        tagStatus   = "any"
-        countType   = "imageCountMoreThan"
-        countNumber = 30
-      }
-      action = { type = "expire" }
-    }]
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Keep the last 30 production images"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = ["production-"]
+          countType     = "imageCountMoreThan"
+          countNumber   = 30
+        }
+        action = { type = "expire" }
+      },
+      {
+        rulePriority = 2
+        description  = "Expire staging images 14 days after they were pushed"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = ["staging-"]
+          countType     = "sinceImagePushed"
+          countUnit     = "days"
+          countNumber   = 14
+        }
+        action = { type = "expire" }
+      },
+      {
+        rulePriority = 3
+        description  = "Expire untagged images after 7 days"
+        selection = {
+          tagStatus   = "untagged"
+          countType   = "sinceImagePushed"
+          countUnit   = "days"
+          countNumber = 7
+        }
+        action = { type = "expire" }
+      },
+    ]
   })
 }

@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AuthModule } from "./auth/auth.module.js";
-import { BitInterceptor, TraceExceptionFilter } from "./common/trace.js";
+import { BitGuard, TraceExceptionFilter } from "./common/trace.js";
 import { CrewModule } from "./crew/crew.module.js";
 import { DbModule } from "./db/db.module.js";
 import { EventsModule } from "./events/events.module.js";
@@ -32,7 +32,9 @@ import { SubmissionsModule } from "./submissions/submissions.module.js";
   ],
   controllers: [HealthController],
   providers: [
-    { provide: APP_INTERCEPTOR, useClass: BitInterceptor },
+    // The first guard: it names each request's bit, so a request another guard refuses (AuthGuard,
+    // in AuthModule) is logged with it. Nest runs the root module's guards before its imports'.
+    { provide: APP_GUARD, useClass: BitGuard },
     { provide: APP_FILTER, useClass: TraceExceptionFilter },
   ],
 })

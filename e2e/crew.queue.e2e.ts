@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import {
@@ -45,7 +46,7 @@ test.describe("crew.queue", () => {
       review.getByText("The flyer says two days later. — Seen at https://example.com/queue-post"),
     ).toBeVisible();
     // What we publish today, and the proposal with dates and links as words.
-    const today = review.getByRole("region", { name: "What we publish" });
+    const today = review.getByRole("group", { name: "What we publish" });
     await expect(today.getByText("Published today")).toBeVisible();
     await expect(today.getByText("Proposed change")).toBeVisible();
     const longDate = new Intl.DateTimeFormat("en-US", {
@@ -63,6 +64,7 @@ test.describe("crew.queue", () => {
     for (const button of ["Apply", "Correct", "Ignore"]) {
       await expect(review.getByRole("button", { name: button, exact: true })).toBeVisible();
     }
+    await expectAccessible(page);
     await page.context().close();
 
     // Tidy up: the crew ignores it, so the queue doesn't grow run after run.
@@ -117,6 +119,7 @@ test.describe("crew.queue", () => {
     await page.goto("/crew");
     await expect(page.getByRole("heading", { level: 1, name: "Crew only" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
+    await expectAccessible(page);
 
     const { request } = await newMember(playwright);
     for (const path of ["summary", "reviews", "messages", "feedback"]) {

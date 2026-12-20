@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { API, APP, CREW_INBOX } from "./env.ts";
 import { crewApi, unique } from "./data.ts";
 import { crewMessages, mailsWith, waitForMailWith } from "./forms.ts";
@@ -7,6 +7,7 @@ import { FROM_APP, newEmail } from "./people.ts";
 // docs/bits/messages.create.md: anyone can write to the crew (POST /messages, behind the contact
 // form and "Show us your build"). The message waits in the crew's inbox and is emailed to
 // CREW_INBOX; what doesn't pass the rules is refused and goes nowhere.
+// a11y: none — API only; the forms that use it are checked by contact.send and community.share-build
 test.describe("messages.create", () => {
   const valid = () => ({
     kind: "contact",

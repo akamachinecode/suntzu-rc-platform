@@ -2,6 +2,7 @@
 
 - **Trigger:** a calendar app fetches `/calendar/<secret>.ics` (the "Apple or Outlook", "Google Calendar" and "Copy link" buttons under "Your own calendar" on `/me`).
 - **Who:** anyone with the secret link; no sign-in (calendar apps can't).
+- **Screen:** none — a calendar app reads the member's secret feed; the buttons on `/me` that copy it belong to `account.get`
 - **Path:** `apps/app/src/app/calendar/[file]/route.ts` (refuses names that aren't `<20–64 characters>.ics` with 404) → `GET /me/calendar/{token}` → `MembersService.calendar` → `ics-writer.ts`.
 - **Data:** reads `members`, `follows`, `rsvps`, `events`.
 - **Rules:** followed and going events, plus upcoming events of followed clubs, places and disciplines; only announced dates (day precision) and events not over yet. Each link only ever shows its own member's calendar.

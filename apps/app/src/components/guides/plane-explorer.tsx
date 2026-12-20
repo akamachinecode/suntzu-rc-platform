@@ -87,16 +87,17 @@ export function PlaneExplorer({ parts }: { parts: PlanePart[] }) {
   const current = parts.find((part) => part.id === active);
 
   return (
-    <div className="grid gap-8 md:grid-cols-2 md:gap-16">
-      {/* Pinned on every screen size: on phones it shrinks to a strip under the header. */}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-2 md:gap-16">
+      {/* Pinned on every screen size: on phones it shrinks to a strip under the header. The picture
+          shrinks further on the narrowest screens (320px), so the page never scrolls sideways. */}
       <div className="sticky top-[calc(var(--header)+0.5rem)] z-10 self-start md:top-[calc(var(--header)+2rem)]">
         <div className="flex items-center justify-center gap-6 rounded-xl border-2 border-foreground bg-panel p-3 shadow-hard sm:gap-10 sm:p-4 md:block md:p-6 md:shadow-hard-lg">
-          <div className="w-32 shrink-0 sm:w-44 md:w-full">
+          <div className="w-32 min-w-0 shrink sm:w-44 md:w-full">
             <Planform active={active} />
           </div>
           <p
             aria-live="polite"
-            className="w-[12ch] font-wide text-lg leading-tight font-black sm:text-2xl md:mt-2 md:w-auto md:text-center md:text-xl"
+            className="w-[12ch] shrink-0 font-wide text-lg leading-tight font-black sm:text-2xl md:mt-2 md:w-auto md:text-center md:text-xl"
           >
             {current?.name}
           </p>

@@ -2,6 +2,7 @@
 
 - **Trigger:** "Save" under "The club's page" on `/organise/<club>`.
 - **Who:** the club's verified organisers; anyone else gets 403 (401 signed out).
+- **Screen:** `/organise/[host]`
 - **Path:** `organise/[host]/club-form.tsx` → `saveClub` (`organise/[host]/actions.ts`, `hostUpdate` from `@workspace/shared`) → `PATCH /organise/{host}` → `OrganiseService.updateHost`.
 - **Data:** writes `hosts.summary`, `url`, `disciplines` and `accepts_newcomers`. The public club page (`/clubs/<club>`) shows them at once.
 - **Rules:** the website must be an http(s) link, and an empty one clears it; up to the four disciplines; "We welcome newcomers" makes the club page invite newcomers and sends nearby "try it" requests to the club's organisers ([try.request](./try.request.md), clubs with a field only). With no `hosts.domain` saved, the website's domain is the one email claims must use ([hosts.claim](./hosts.claim.md)).

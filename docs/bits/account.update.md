@@ -2,6 +2,7 @@
 
 - **Trigger:** "Save" under "Settings" on `/me`.
 - **Who:** signed-in members.
+- **Screen:** `/me`
 - **Path:** `me/profile-form.tsx` → Server Action `updateProfile` (`me/actions.ts`, `memberUpdate` from `@workspace/shared`) → `PATCH /me` → `MembersService.update`.
 - **Data:** writes `user.name` and `members` (ZIP, distance, disciplines, change alerts, weekly digest).
 - **Rules:** name up to 80 characters; ZIP is 5 digits or empty (empty clears it); distance 5–300 miles (the form offers 25, 60, 120 and 200); up to the four disciplines; nothing here is ever public. Each member only changes their own: the API ignores anything else in the request, such as an email.

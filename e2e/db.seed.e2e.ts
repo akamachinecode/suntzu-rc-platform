@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { psql, runScript } from "./jobs.ts";
 
@@ -66,6 +67,7 @@ test.describe("db.seed", () => {
     // And on the site.
     await page.goto("/events/jets-over-miami-2026");
     await expect(page.getByRole("heading", { level: 1, name: "Jets Over Miami" })).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("it needs a migrated database, and loading it again adds nothing and restores what changed", async () => {

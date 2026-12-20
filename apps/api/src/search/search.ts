@@ -62,9 +62,12 @@ export async function syncContent(db: Database): Promise<void> {
       )})`);
 }
 
-/** Re-reads every word on the site, without making searches wait. */
+/**
+ * Re-reads every word on the site, without making searches wait. Through search_refresh_words()
+ * (migration 0010), which runs as the view's owner: the API connects as app_runtime, which can't.
+ */
 export async function refreshWords(db: Database): Promise<void> {
-  await db.execute(sql`refresh materialized view concurrently search_words`);
+  await db.execute(sql`select search_refresh_words()`);
 }
 
 /** Florida's ZIP codes and the towns of its fields and airports, from the census. */

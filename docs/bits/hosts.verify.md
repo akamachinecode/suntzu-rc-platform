@@ -2,6 +2,7 @@
 
 - **Trigger:** the code from the email ("Verify" on `/organise`), "Check my website", or the crew's Approve / Reject at `/crew/claims`.
 - **Who:** the claimant; the crew for hand checks (anyone else gets 403 there, 401 signed out).
+- **Screen:** `/organise`, `/crew/claims`
 - **Path:** `organise/verify-panel.tsx` → `enterCode` / `checkWebsite` (`(site)/organise/actions.ts`) → `POST /organise/claims/{host}/code`, `POST /organise/claims/{host}/website` (fetches the home page and `/servo.txt`); `crew/claims/page.tsx` → `decideClaim` → `POST /crew/claims/{host}/{user}/approve` (anything else than `approve` rejects) → `OrganiseService.markVerified` or the claim's deletion.
 - **Data:** sets `host_members.verified_at`, and `hosts.verified_at` / `claimed_at` the first time (the club page then shows "Verified: its organisers publish here"); a rejection deletes the claim.
 - **Rules:** wrong or expired codes fail; every guess counts, and after 8 wrong codes the claim is locked (even the right code is refused: only the crew can verify it then); several officers can verify the same club. Once verified, `/organise` links to the club dashboard.

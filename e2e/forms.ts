@@ -128,3 +128,19 @@ export async function sendMessage(
     `POST /messages answered ${response.status()}: ${await response.text()}`,
   ).toBe(204);
 }
+
+/**
+ * Waits until React has hydrated the field (it carries React's own `__reactFiber$…` key then). Typing
+ * into a textarea before that can be undone by hydration, which puts the server's text back after what
+ * was typed: on a slower machine (CI) the club's summary came back as "<typed><saved>". A real browser
+ * leaves people the time; a test types at once.
+ */
+export async function whenHydrated(field: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      field.evaluate((element) =>
+        Object.keys(element).some((key) => key.startsWith("__reactFiber$")),
+      ),
+    )
+    .toBe(true);
+}

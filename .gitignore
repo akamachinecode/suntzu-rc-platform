@@ -58,3 +58,6 @@ bun.lockb
 
 # local agent state (verification records, hook counters)
 .claude/state/
+
+# the architecture diagram's page, drawn by `pnpm docs:architecture` (its data, architecture.json, is committed)
+docs/architecture/index.html

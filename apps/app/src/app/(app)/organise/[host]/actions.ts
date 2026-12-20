@@ -4,7 +4,7 @@ import { eventPatch, hostUpdate, manualEvent, placeConfirm } from "@workspace/sh
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { AddEventState } from "@/app/(app)/crew/actions";
-import { getApi } from "@/lib/api";
+import { getApi, signInAgainOn401 } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error";
 import { typedValues } from "@/lib/typed-values";
 
@@ -46,6 +46,7 @@ export async function publishEvent(
     params: { path: { host } },
     body: parsed.data,
   });
+  signInAgainOn401(result.response, `/organise/${host}`);
   const { data } = result;
   if (!data) {
     return {
@@ -66,10 +67,11 @@ export async function quickEdit(
   const parsed = eventPatch.safeParse(patch);
   if (!slug.safeParse(host).success || !slug.safeParse(event).success || !parsed.success) return;
   const api = await getApi();
-  await api.PATCH("/organise/{host}/events/{slug}", {
+  const { response } = await api.PATCH("/organise/{host}/events/{slug}", {
     params: { path: { host, slug: event } },
     body: parsed.data,
   });
+  signInAgainOn401(response, `/organise/${host}`);
   revalidatePath(`/organise/${host}`);
 }
 
@@ -107,6 +109,7 @@ export async function saveClub(
     params: { path: { host } },
     body: parsed.data,
   });
+  signInAgainOn401(response, `/organise/${host}`);
   if (!response.ok) {
     return { status: "error", message: "Could not save.", values: typedValues(formData) };
   }
@@ -121,9 +124,10 @@ export async function confirmPlace(host: string, place: string, formData: FormDa
   });
   if (!slug.safeParse(host).success || !slug.safeParse(place).success || !parsed.success) return;
   const api = await getApi();
-  await api.POST("/organise/{host}/places/{slug}/confirm", {
+  const { response } = await api.POST("/organise/{host}/places/{slug}/confirm", {
     params: { path: { host, slug: place } },
     body: parsed.data,
   });
+  signInAgainOn401(response, `/organise/${host}`);
   revalidatePath(`/organise/${host}`);
 }

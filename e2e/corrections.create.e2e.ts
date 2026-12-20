@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { addFlyIn, openCrewConsole } from "./forms.ts";
@@ -40,6 +41,8 @@ test.describe("corrections.create", () => {
     await signedIn(page, "corrector");
 
     const form = await openForm(page, event.slug);
+    await expect(form.getByLabel("Right first day")).toBeVisible();
+    await expectAccessible(page);
     await form.getByLabel("Right first day").fill(inDays(27));
     await form.getByLabel("Right last day").fill(inDays(28));
     await form.getByLabel("What's wrong").fill(note);
@@ -48,6 +51,7 @@ test.describe("corrections.create", () => {
     await expect(
       form.getByText("Thanks! The crew will check it against the source."),
     ).toBeFocused();
+    await expectAccessible(page);
 
     // Never applied without the crew: the event still has its old dates.
     const published = await page.request.get(`${API}/events/${event.slug}`);
@@ -77,6 +81,7 @@ test.describe("corrections.create", () => {
       `/events/${event.slug}`,
     );
     await expect(card).toContainText("Proposed change");
+    await expectAccessible(queue);
     await queue.context().close();
   });
 
@@ -114,6 +119,7 @@ test.describe("corrections.create", () => {
       "href",
       "/contact?topic=correction",
     );
+    await expectAccessible(page);
 
     const response = await request.post(`${API}/events/${event.slug}/corrections`, {
       data: { note },

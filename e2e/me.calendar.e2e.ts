@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 import { addEvent, crewApi, inDays } from "./data.ts";
 import { follow, go, newMember, profileOf, signedOut, summariesIn } from "./members.ts";
@@ -58,6 +59,7 @@ test.describe("me.calendar", () => {
     await page.goto("/me");
     const link = await page.getByRole("link", { name: "Apple or Outlook" }).getAttribute("href");
     expect(link).toMatch(/^webcal:\/\//);
+    await expectAccessible(page);
 
     const app = await signedOut(playwright);
     const feed = await fetchCalendar(app, link!);

@@ -170,17 +170,18 @@ export function ToyStage({
     restart.current = run;
     whenIdle(load);
 
+    // The newest entry: the browser can hand over several at once, oldest first.
     const near = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
+      (entries) => {
+        if (entries.at(-1)?.isIntersecting) {
           near.disconnect();
           void load();
         }
       },
       { rootMargin: "300px 0px" },
     );
-    const onScreen = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? false;
+    const onScreen = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting ?? false;
       run();
     });
     // Resizing clears the canvas, so draw the current moment again straight away.

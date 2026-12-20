@@ -1,6 +1,6 @@
 ---
 name: security
-description: Checks a change, a feature or the whole project against a security checklist (OWASP ASVS 5.0 and API Security Top 10), control by control, with file:line evidence, and gives a verdict - BLOCK, PASS WITH ISSUES or PASS. Use when someone asks if something is secure or can be published ("is it secure?", "can we ship this?", "review the security", "¿es seguro?", "¿podemos publicarlo?", "revisa la seguridad"), when /verify or /ship sees a change to sign-in, users, permissions, personal data, payments, files, secrets, CI or infrastructure, and in /plan for features that touch them.
+description: Checks a change, a feature or the whole project against a security checklist (OWASP ASVS 5.0 and API Security Top 10), control by control, with file:line evidence, and gives a verdict - BLOCK, PASS WITH ISSUES or PASS. Use when someone asks if something is secure or can be published ("is it secure?", "can we ship this?", "review the security", "¿es seguro?", "¿podemos publicarlo?", "revisa la seguridad"), when /verify sees a change to sign-in, users, permissions, personal data, payments, files, secrets, CI or infrastructure, and in /plan for features that touch them.
 ---
 
 # Security
@@ -10,7 +10,7 @@ Prove, control by control, that the code is safe; don't assume it. A control is 
 ## Modes
 
 - **Design** (from `/plan`, before code): list the controls that apply and two to five abuse cases in plain words ("a customer changes `orderId` and refunds someone else's order"). They go in the spec's "Security" section and become end-to-end tests. No verdict.
-- **Sign-off** (a change, from `/verify` or `/ship`, or when asked "is it secure?"): verify each control that applies to the diff and give a verdict.
+- **Sign-off** (a change, from `/verify`, before a pull request, or when asked "is it secure?"): verify each control that applies to the diff and give a verdict.
 - **Release review** (the whole project, before a launch or when asked): every P0 applies; what code can't show (console settings, backups, access) is `UNVERIFIED` with where to check it.
 
 ## Procedure
@@ -41,7 +41,7 @@ Verdict: BLOCK | PASS WITH ISSUES | PASS
 Scope: <what>   Stack: <stack and the files that show it>
 
 | ID | Control | Status | Evidence | Standard |
-|----|---------|--------|----------|----------|
+| --- | --- | --- | --- | --- |
 | P0-03 | Data isolation | NOT MET | apps/api/src/orders/orders.service.ts:40 reads by id without the owner | V8.2 · API1 |
 
 MET: P0-02 apps/api/src/auth/auth.guard.ts:30 (deny by default) · P0-05 …

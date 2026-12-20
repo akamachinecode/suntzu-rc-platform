@@ -15,11 +15,22 @@ data "aws_caller_identity" "current" {}
 
 locals {
   # Secrets can be given by parameter name (/<project>/<stage>/<name>) or by ARN.
+  parameter_arn = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter"
+  # A null value leaves that variable out: a setting that's only on in some stages (an integration not
+  # configured yet) can still be written in the service's map, where e2e/infra-env.test.ts reads it.
   secret_arns = {
-    for name, parameter in var.secrets : name => (
-      startswith(parameter, "arn:") ? parameter : "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${parameter}"
-    )
+    for name, parameter in var.secrets : name => (startswith(parameter, "arn:") ? parameter : "${local.parameter_arn}${parameter}") if parameter != null
   }
+  environment = { for name, value in var.environment : name => value if value != null }
+  # The migrate container's own secrets: ECS reads them for that container only.
+  migrate_secret_arns = var.migrate == null ? {} : {
+    for name, parameter in var.migrate.secrets : name => (startswith(parameter, "arn:") ? parameter : "${local.parameter_arn}${parameter}")
+  }
+  # The service's container starts after the Collector has started and the migrations have finished.
+  depends_on = concat(
+    local.telemetry ? [{ containerName = "otel", condition = "START" }] : [],
+    var.migrate != null ? [{ containerName = "migrate", condition = "SUCCESS" }] : [],
+  )
 }
 
 # Semgrep: CloudWatch Logs are always encrypted at rest with an AWS-managed key; a customer KMS key
@@ -43,8 +54,9 @@ data "aws_iam_policy_document" "ecs_tasks" {
 
 # Used by ECS to pull the image, write the logs and read the container's secrets.
 resource "aws_iam_role" "execution" {
-  name_prefix        = "${substr("${var.name}-${var.service}", 0, 32)}-"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks.json
+  name_prefix          = "${substr("${var.name}-${var.service}", 0, 32)}-"
+  permissions_boundary = var.permissions_boundary
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks.json
 }
 
 resource "aws_iam_role_policy_attachment" "execution" {
@@ -52,17 +64,21 @@ resource "aws_iam_role_policy_attachment" "execution" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+# Only the execution role reads the secrets, to hand each container its own when the task starts. The
+# task role (the running code's) has no SSM permission, so the code can't fetch the migrate container's.
 data "aws_iam_policy_document" "secrets" {
-  count = length(var.secrets) > 0 ? 1 : 0
+  # Counted by the secrets' names, which Terraform knows when it plans. A secret's value can be the ARN
+  # of a parameter created in the same run (a new stage), and whether it's null isn't known until then.
+  count = length(var.secrets) + length(local.migrate_secret_arns) > 0 ? 1 : 0
 
   statement {
     actions   = ["ssm:GetParameters"]
-    resources = values(local.secret_arns)
+    resources = distinct(concat(values(local.secret_arns), values(local.migrate_secret_arns)))
   }
 }
 
 resource "aws_iam_role_policy" "secrets" {
-  count = length(var.secrets) > 0 ? 1 : 0
+  count = length(var.secrets) + length(local.migrate_secret_arns) > 0 ? 1 : 0
 
   name   = "read-secrets"
   role   = aws_iam_role.execution.id
@@ -71,8 +87,9 @@ resource "aws_iam_role_policy" "secrets" {
 
 # The code's own AWS permissions (S3, SES, …): none yet. Attach policies to this role when it needs them.
 resource "aws_iam_role" "task" {
-  name_prefix        = "${substr("${var.name}-${var.service}", 0, 32)}-"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks.json
+  name_prefix          = "${substr("${var.name}-${var.service}", 0, 32)}-"
+  permissions_boundary = var.permissions_boundary
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks.json
 }
 
 resource "aws_ecs_task_definition" "service" {
@@ -89,13 +106,22 @@ resource "aws_ecs_task_definition" "service" {
     cpu_architecture        = "X86_64"
   }
 
-  container_definitions = jsonencode(concat([
+  container_definitions = jsonencode(concat(var.migrate == null ? [] : [{
+    # The migrations, then this task's container. With the database owner's credentials, which only this
+    # container gets; it exits when done, and a failure stops the task (the deploy rolls back).
+    name             = "migrate"
+    image            = var.image
+    essential        = false
+    command          = var.migrate.command
+    secrets          = [for name, arn in local.migrate_secret_arns : { name = name, valueFrom = arn }]
+    logConfiguration = { logDriver = "awslogs", options = { awslogs-group = aws_cloudwatch_log_group.service.name, awslogs-region = data.aws_region.current.region, awslogs-stream-prefix = "migrate" } }
+    }], [
     merge({
       name         = var.service
       image        = var.image
       essential    = true
       portMappings = [{ containerPort = var.port, protocol = "tcp" }]
-      environment  = [for name, value in merge(local.telemetry_environment, var.environment) : { name = name, value = value }]
+      environment  = [for name, value in merge(local.telemetry_environment, local.environment) : { name = name, value = value }]
       # Secrets are read from SSM Parameter Store when the container starts; they never appear here.
       secrets = [for name, arn in local.secret_arns : { name = name, valueFrom = arn }]
       logConfiguration = {
@@ -106,7 +132,7 @@ resource "aws_ecs_task_definition" "service" {
           awslogs-stream-prefix = var.service
         }
       }
-    }, local.telemetry ? { dependsOn = [{ containerName = "otel", condition = "START" }] } : {})
+    }, length(local.depends_on) > 0 ? { dependsOn = local.depends_on } : {})
   ], local.telemetry ? [local.collector] : []))
 }
 

@@ -4,7 +4,7 @@ import { followKey, type FollowKey, memberUpdate } from "@workspace/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getApi } from "@/lib/api";
+import { getApi, signInAgainOn401 } from "@/lib/api";
 import { typedValues } from "@/lib/typed-values";
 
 export type ProfileState = {
@@ -36,7 +36,8 @@ export async function updateProfile(
     };
   }
   const api = await getApi();
-  const { error } = await api.PATCH("/me", { body: parsed.data });
+  const { error, response } = await api.PATCH("/me", { body: parsed.data });
+  signInAgainOn401(response, "/me");
   if (error) {
     return {
       status: "error",
@@ -52,7 +53,10 @@ export async function unfollow(key: FollowKey): Promise<void> {
   const parsed = followKey.safeParse(key);
   if (!parsed.success) return;
   const api = await getApi();
-  await api.DELETE("/me/follows/{target}/{id}", { params: { path: parsed.data } });
+  const { response } = await api.DELETE("/me/follows/{target}/{id}", {
+    params: { path: parsed.data },
+  });
+  signInAgainOn401(response, "/me");
   revalidatePath("/me");
 }
 
@@ -66,6 +70,7 @@ export async function deleteAccount(formData: FormData): Promise<void> {
     return;
   const api = await getApi();
   const { response } = await api.DELETE("/me");
+  signInAgainOn401(response, "/me");
   // Say it's gone only when it is.
   redirect(response.ok ? "/?account=deleted" : "/me?delete=failed");
 }

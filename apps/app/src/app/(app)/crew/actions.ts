@@ -3,7 +3,7 @@
 import { crewDecision, eventPatch, manualEvent } from "@workspace/shared";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getApi } from "@/lib/api";
+import { getApi, signInAgainOn401 } from "@/lib/api";
 import { typedValues } from "@/lib/typed-values";
 
 // The crew's decisions. The API checks the crew role on every call; these only shape the input.
@@ -12,7 +12,11 @@ export async function decide(id: string, action: "approve" | "reject"): Promise<
   const parsed = crewDecision.safeParse({ action });
   if (!parsed.success || !z.uuid().safeParse(id).success) return;
   const api = await getApi();
-  await api.POST("/crew/reviews/{id}/decision", { params: { path: { id } }, body: parsed.data });
+  const { response } = await api.POST("/crew/reviews/{id}/decision", {
+    params: { path: { id } },
+    body: parsed.data,
+  });
+  signInAgainOn401(response, "/crew");
   revalidatePath("/crew");
 }
 
@@ -37,10 +41,11 @@ export async function correct(
   });
   if (!patch.success) return { status: "error", message: "Check the dates and the link." };
   const api = await getApi();
-  const { error } = await api.POST("/crew/reviews/{id}/decision", {
+  const { error, response } = await api.POST("/crew/reviews/{id}/decision", {
     params: { path: { id } },
     body: { action: "correct", patch: patch.data },
   });
+  signInAgainOn401(response, "/crew");
   if (error) return { status: "error", message: "Could not save the correction." };
   revalidatePath("/crew");
   return { status: "done" };
@@ -49,14 +54,16 @@ export async function correct(
 export async function handleMessage(id: string): Promise<void> {
   if (!z.uuid().safeParse(id).success) return;
   const api = await getApi();
-  await api.POST("/crew/messages/{id}/handled", { params: { path: { id } } });
+  const { response } = await api.POST("/crew/messages/{id}/handled", { params: { path: { id } } });
+  signInAgainOn401(response, "/crew");
   revalidatePath("/crew");
 }
 
 export async function seeFeedback(id: string): Promise<void> {
   if (!z.uuid().safeParse(id).success) return;
   const api = await getApi();
-  await api.POST("/crew/feedback/{id}/seen", { params: { path: { id } } });
+  const { response } = await api.POST("/crew/feedback/{id}/seen", { params: { path: { id } } });
+  signInAgainOn401(response, "/crew");
   revalidatePath("/crew");
 }
 
@@ -93,7 +100,8 @@ export async function addEvent(_prev: AddEventState, formData: FormData): Promis
     };
   }
   const api = await getApi();
-  const { data, error } = await api.POST("/crew/events", { body: parsed.data });
+  const { data, error, response } = await api.POST("/crew/events", { body: parsed.data });
+  signInAgainOn401(response, "/crew");
   if (error || !data) {
     return { status: "error", message: "Could not add the event.", values: typedValues(formData) };
   }

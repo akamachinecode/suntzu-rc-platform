@@ -8,6 +8,11 @@
 # Template versions are already 7+ days old. See docs/STACK.md in create-itaca.)
 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
 minimumReleaseAge: 1440
+# Only exception: create-itaca, the Itaca stack's own CLI, which the project runs at its exact version
+# (`pnpm dlx create-itaca@<version>`, for the architecture diagram). Itaca publishes it, and `/migrate` moves
+# the project to a release on the day it ships; trustPolicy below still applies to it. Don't add others.
+minimumReleaseAgeExclude:
+  - create-itaca
 
 # Refuse a version whose publishing trust (e.g. npm provenance) is weaker
 # than earlier versions of the same package — a sign of a hijacked account.
@@ -42,17 +47,19 @@ overrides:
   # GHSA-67mh-4wv8-2f99 (moderate, dev server): esbuild < 0.25.0, pulled in by drizzle-kit 0.31 through @esbuild-kit.
   # Same esbuild drizzle-kit already uses. Remove when drizzle-kit drops @esbuild-kit (1.0).
   "@esbuild-kit/core-utils>esbuild": 0.25.12
+  # GHSA-ghv9-86vm-4v8m and two more (critical/high, command injection on Windows): cross-spawn < 7.1.1,
+  # pulled in by tooling (the shadcn CLI's execa, ESLint). The patched release, as Dependabot's #57.
+  # Remove when those packages ask for 7.1.1 or later themselves.
+  "cross-spawn@<7.1.1": 7.1.2
+  # GHSA-p4f5-76q4-ffq7 (critical, a network-exposed dev server runs code): vite 8.3.0–8.3.6, pulled in
+  # by fumadocs-mdx in the docs portal, built statically. The patched release, as Dependabot's #60.
+  "vite@>=8.3.0 <8.3.7": 8.4.4
 allowedDeprecatedVersions:
   # drizzle-kit 0.31 still depends on these deprecated loaders. Remove with the esbuild override above.
   "@esbuild-kit/core-utils": "3"
   "@esbuild-kit/esm-loader": "2"
 audit:
   ignore:
-    # GHSA-g3hv-75wg-m249 (moderate, DoS with crafted glob patterns): minimatch < 11.0.1, pulled in by
-    # tooling only (ESLint plugins, typescript-eslint, the shadcn CLI), which never matches patterns that
-    # come from users. Fixed only in minimatch 11, which those tools don't support yet, so an override
-    # would break them. Remove when `pnpm why minimatch` shows no version below 11.0.1.
-    - GHSA-g3hv-75wg-m249
     # GHSA-fc5q-39xc-vjpf (high, ReDoS with crafted extglob patterns): picomatch <= 4.0.7, pulled in by
     # build and development tooling only (ESLint plugins and the shadcn CLI), which matches
     # patterns written in the project, never input from visitors. Next.js bundles its own copy.

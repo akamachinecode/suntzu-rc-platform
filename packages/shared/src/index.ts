@@ -7,3 +7,4 @@ export * from "./search.js";
 export * from "./content/guides.js";
 export * from "./content/rules.js";
 export * from "./content/services.js";
+export * from "./redact.js";

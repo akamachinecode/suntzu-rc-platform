@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent, inDays } from "./data.ts";
 import { AN_EVENT, editEvent, floridaDate, structuredData, word } from "./public.ts";
@@ -64,6 +65,7 @@ test.describe("events.get", () => {
       "href",
       "https://example.com/e2e-scale-fly-in",
     );
+    await expectAccessible(page);
 
     // Search engines get the event too, with its exact dates and place.
     const data = await structuredData(page, "Event");
@@ -95,6 +97,7 @@ test.describe("events.get", () => {
     // Nobody can say they're going to it, though they can still follow it.
     await expect(page.getByRole("link", { name: "Follow" })).toBeVisible();
     await expect(page.getByRole("link", { name: "I'm going" })).toHaveCount(0);
+    await expectAccessible(page);
     expect(await structuredData(page, "Event")).toMatchObject({
       eventStatus: "https://schema.org/EventCancelled",
     });
@@ -114,6 +117,7 @@ test.describe("events.get", () => {
     await page.goto(`/events/${today.slug}`);
     await expect(page.getByRole("link", { name: "Add to calendar" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "That was it" })).toHaveCount(0);
+    await expectAccessible(page);
 
     // Last year's edition, and this year's: the old page points to the new one.
     const past = await addEvent(playwright, {
@@ -131,11 +135,13 @@ test.describe("events.get", () => {
     const after = page.getByRole("region", { name: "That was it" });
     await expect(after.getByText("Were you there? Was this information right?")).toBeVisible();
     await expect(page.getByRole("link", { name: "Add to calendar" })).toHaveCount(0);
+    await expectAccessible(page);
     await after.getByRole("link").first().click();
     await expect(page).toHaveURL(`/events/${next.slug}`);
     await expect(
       page.getByRole("region", { name: "Other editions" }).getByRole("link"),
     ).toHaveAttribute("href", `/events/${past.slug}`);
+    await expectAccessible(page);
   });
 
   test("an unknown event shows the 404 page and isn't indexed; the API answers 404", async ({
@@ -152,6 +158,7 @@ test.describe("events.get", () => {
       "content",
       /noindex/,
     );
+    await expectAccessible(page);
     expect((await request.get(`${API}/events/${slug}`)).status()).toBe(404);
   });
 });

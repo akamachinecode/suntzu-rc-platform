@@ -2,6 +2,7 @@
 
 - **Trigger:** the bell button on an event ("Follow"), club ("Follow this club") or place ("Follow this place") page; pressing "Following" stops. Or the ✕ ("Stop following …") next to each row under "What you follow" on `/me`.
 - **Who:** signed-in members. For others the button is a link to `/sign-in?next=<this page>`.
+- **Screen:** `/events/[slug]`, `/clubs/[slug]`, `/places/[slug]`, `/me`
 - **Path:** `components/account/follow-buttons.tsx` → Server Action `setFollow` (`lib/follow-actions.ts`) → `PUT`/`DELETE /me/follows/{target}/{id}` → `MembersService.follow`. The ✕ on `/me`: Server Action `unfollow` (`me/actions.ts`) → the same `DELETE`.
 - **Data:** writes `follows` (target event, host, place or discipline; by id).
 - **Rules:** public slugs in, row ids stored; following twice counts once; only the caller's own follow changes. Unknown or unpublished things can't be followed (404), nor an unknown kind (400).

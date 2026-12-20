@@ -83,15 +83,24 @@ variable "memory" {
 }
 
 variable "environment" {
-  description = "Plain environment variables."
+  description = "Plain environment variables. A null value leaves that variable out."
   type        = map(string)
   default     = {}
 }
 
 variable "secrets" {
-  description = "Secret environment variables: name => SSM SecureString parameter (its name or ARN)."
+  description = "Secret environment variables: name => SSM SecureString parameter (its name or ARN). A null value leaves that variable out."
   type        = map(string)
   default     = {}
+}
+
+variable "migrate" {
+  description = "A container that runs in each task before the service's own and must finish successfully first: the database migrations. Its secrets (the database owner's credentials) are only its own; the service's container never gets them. Null for none."
+  type = object({
+    command = list(string)
+    secrets = map(string)
+  })
+  default = null
 }
 
 variable "alarms" {
@@ -123,4 +132,10 @@ variable "telemetry" {
     }))
   })
   default = null
+}
+
+variable "permissions_boundary" {
+  description = "ARN of the permissions boundary on this module's roles: staging's (infra/boundary.tf) in every stage but production, where it's null."
+  type        = string
+  default     = null
 }

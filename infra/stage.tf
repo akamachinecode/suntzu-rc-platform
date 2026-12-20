@@ -5,6 +5,10 @@ locals {
   is_production = local.stage == "production"
   # Prefix of every AWS resource name.
   name = "${local.project}-${local.stage}"
+  # Suffix of the container registries a stage's images come from, where the project keeps a second
+  # set for the stages that aren't production (infra/bootstrap/staging-images.tf):
+  # <project>-<image> for production, <project>-<image>-staging for every other stage.
+  registry_suffix = local.is_production ? "" : "-staging"
 }
 
 resource "terraform_data" "stage" {

@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { API } from "./env.ts";
 import { addEvent } from "./data.ts";
 import { follow, go, newMember, peopleOf, signedOut } from "./members.ts";
 
 // docs/bits/follows.count.md: anyone can ask how many people follow something (and, for an event,
 // how many are going). Only the numbers, never who.
+// a11y: none — API only; the counts on pages are checked by events.get and hosts.get
 test.describe("follows.count", () => {
   test("anyone sees how many follow and go to an event, never who", async ({ playwright }) => {
     const event = await addEvent(playwright, { kind: "fly-in" });

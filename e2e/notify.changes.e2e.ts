@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { addEvent, runJob, unique } from "./data.ts";
 import { API, APP } from "./env.ts";
 import { crewEdits, emailDates, floridaDate, member, OPEN_DAY, put, settings } from "./jobs.ts";
@@ -8,6 +8,7 @@ import { newEmail, signIn } from "./people.ts";
 // docs/bits/notify.changes.md: when the crew moves or cancels an event, `pnpm notify` emails the
 // people who follow it, go to it, or follow its club or field: one email per member and set of
 // changes, never twice, and never for news that isn't ("confirmed").
+// a11y: none — a scheduled job that sends emails; no screen
 
 test.describe("notify.changes", () => {
   const about = (email: string, name: string) =>

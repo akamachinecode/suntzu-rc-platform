@@ -21,8 +21,9 @@ export function WhenNear({
     const element = box.current;
     if (!element) return;
     const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      // The newest entry: the browser can hand over several at once, oldest first.
+      (entries) => {
+        if (!entries.at(-1)?.isIntersecting) return;
         setNear(true);
         watch.disconnect();
       },

@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser, crewApi } from "./data.ts";
 import { API } from "./env.ts";
 import { codeIn, waitForMail } from "./mail.ts";
@@ -49,11 +50,14 @@ test.describe("hosts.verify", () => {
     await claim.getByRole("button", { name: `Verify ${NAME}` }).click();
 
     await expect(claim.getByText("Verified", { exact: true })).toBeVisible();
+    await expectAccessible(page);
     await claim.getByRole("link", { name: "Open the club dashboard" }).click();
     await expect(page).toHaveURL(new RegExp(`/organise/${CLUB}$`));
     await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+    await expectAccessible(page);
     await page.goto(`/clubs/${CLUB}`);
     await expect(page.getByText("Verified: its organisers publish here")).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("a wrong code is refused, and the right one still works", async ({ page }) => {
@@ -69,6 +73,7 @@ test.describe("hosts.verify", () => {
     await expect.soft(claim.getByRole("status")).toHaveText("That code isn't right.");
     await expect(claim.getByRole("status")).not.toBeEmpty();
     await expect(claim.getByText("Waiting to be verified")).toBeVisible();
+    await expectAccessible(page);
 
     await field.fill(code);
     await claim.getByRole("button", { name: `Verify ${NAME}` }).click();
@@ -131,6 +136,8 @@ test.describe("hosts.verify", () => {
     const crew = await crewPage(browser);
     await crew.goto("/crew/claims");
     const waiting = crew.getByRole("listitem").filter({ hasText: second });
+    await expect(waiting.getByRole("button", { name: `Approve ${NAME}` })).toBeVisible();
+    await expectAccessible(crew);
     await waiting.getByRole("button", { name: `Approve ${NAME}` }).click();
     await expect(waiting).toHaveCount(0);
     await crew.context().close();
@@ -141,6 +148,7 @@ test.describe("hosts.verify", () => {
       .filter({ has: page.getByRole("heading", { name: NAME }) });
     await expect(claim.getByText("Verified", { exact: true })).toBeVisible();
     await expect(claim.getByRole("link", { name: "Open the club dashboard" })).toBeVisible();
+    await expectAccessible(page);
     // Both officers open the club's dashboard.
     await expectStatus(await page.request.get(`${API}/organise/${CLUB}`), 200);
     await expectStatus(await first.request.get(`${API}/organise/${CLUB}`), 200);
@@ -165,6 +173,7 @@ test.describe("hosts.verify", () => {
 
     await page.goto("/organise");
     await expect(page.getByRole("heading", { name: NAME })).toHaveCount(0);
+    await expectAccessible(page);
     expect(await (await page.request.get(`${API}/organise`)).json()).toEqual([]);
     await expectStatus(await page.request.get(`${API}/organise/${CLUB}`), 403);
   });

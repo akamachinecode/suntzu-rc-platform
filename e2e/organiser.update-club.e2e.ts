@@ -1,7 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser } from "./data.ts";
 import { API } from "./env.ts";
 import { expectStatus, newMember, signedInOrganiser } from "./organisers.ts";
+import { whenHydrated } from "./forms.ts";
 import { FROM_APP } from "./people.ts";
 
 // docs/bits/organiser.update-club.md: a verified organiser keeps the club's page current in "The
@@ -28,6 +30,7 @@ test.describe("organiser.update-club", () => {
     const website = `https://www.sarasotasilentflyers.com/about-${Date.now().toString(36)}`;
     await page.goto(`/organise/${CLUB}`);
     const form = page.getByRole("region", { name: "The club's page" });
+    await whenHydrated(form.getByLabel("About the club, in a line or two"));
     await form.getByLabel("About the club, in a line or two").fill(summary);
     await form.getByLabel("Website").fill(website);
     const flies = form.getByRole("group", { name: "What you fly or drive" });
@@ -38,6 +41,7 @@ test.describe("organiser.update-club", () => {
     await form.getByRole("checkbox", { name: /We welcome newcomers/ }).check();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form.getByRole("status")).toHaveText("Saved.");
+    await expectAccessible(page);
 
     await page.goto(`/clubs/${CLUB}`);
     await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
@@ -47,6 +51,7 @@ test.describe("organiser.update-club", () => {
       website,
     );
     await expect(page.getByText("New to RC? This club welcomes newcomers.")).toBeVisible();
+    await expectAccessible(page);
     expect(await publicHost(page, CLUB)).toMatchObject({
       summary,
       url: website,
@@ -78,6 +83,7 @@ test.describe("organiser.update-club", () => {
     const summary = `Not saved (${Date.now().toString(36)}).`;
     await page.goto(`/organise/${CLUB}`);
     const form = page.getByRole("region", { name: "The club's page" });
+    await whenHydrated(form.getByLabel("About the club, in a line or two"));
     await form.getByLabel("About the club, in a line or two").fill(summary);
     await form.getByLabel("Website").fill("ftp://sarasotasilentflyers.com");
     await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -90,6 +96,7 @@ test.describe("organiser.update-club", () => {
     // Spec 0010: every form keeps what was typed after a mistake (soft, so both fields are checked).
     await expect.soft(form.getByLabel("Website")).toHaveValue("ftp://sarasotasilentflyers.com");
     await expect.soft(form.getByLabel("About the club, in a line or two")).toHaveValue(summary);
+    await expectAccessible(page);
   });
 
   test("only this club's verified organisers change it", async ({ playwright, request }) => {

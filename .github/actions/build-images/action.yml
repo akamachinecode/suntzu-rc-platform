@@ -1,0 +1,108 @@
+name: Build the images
+description: >-
+  Builds the project's container images for a stage and pushes them to that stage's registries, unless
+  they are already there. Used by "Build the images" (staging) and by "Deploy to production"
+  (.github/workflows/deploy.yml). The job that calls it has checked out main and taken an AWS role.
+
+inputs:
+  stage:
+    description: The stage the images are for. Its public addresses (infra/<stage>.tfvars.json, from main) are baked in.
+    required: true
+  tag:
+    description: "The tag of the images: staging-<composition> or production-<commit>."
+    required: true
+  context:
+    description: >-
+      The folder with the source to build. It is only ever a Docker build context: the Dockerfiles are
+      always main's, from the checkout the job is in.
+    default: "."
+  build:
+    description: '"false" for a rollback: nothing is built, and it fails unless every image already has the tag.'
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # Production has its own registries. Every other stage uses staging's, so nothing built for staging
+    # can end up in production. Only staging uses the GitHub Actions cache: its builds run pull requests
+    # nobody has merged yet, in runs on main, so that cache can hold what a pull request wrote. Production
+    # builds from scratch, and reads and saves nothing there.
+    - name: Read the stage
+      id: hosts
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+      run: |
+        echo "app=$(jq -r .hosts.app "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
+        echo "api=$(jq -r .hosts.api "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
+        # SunTzu RC: the app's other public settings (app_public in infra/variables.tf), read from the
+        # stage's file and not from SSM, so the build role needs no access to the stage's parameters.
+        echo "turnstile=$(jq -r '.app_public.turnstile_site_key // ""' "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
+        echo "google=$(jq -r '.app_public.google_sign_in // false' "infra/$STAGE.tfvars.json")" >> "$GITHUB_OUTPUT"
+        if [ "$STAGE" = production ]; then
+          { echo "registries="; echo "cache="; } >> "$GITHUB_OUTPUT"
+        else
+          { echo "registries=-staging"; echo "cache=staging"; } >> "$GITHUB_OUTPUT"
+        fi
+
+    - id: ecr
+      uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+    # A tag can't be overwritten, so an image that is already in this stage's registry is reused: a deploy
+    # run again, or the same composition. Never an image from the other stage's registries.
+    - name: Check which images already exist
+      id: built
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        REGISTRIES: ${{ steps.hosts.outputs.registries }}
+        BUILD: ${{ inputs.build }}
+      run: |
+        images=(app api)
+        for image in "${images[@]}"; do
+          repository="rc-landing-$image$REGISTRIES"
+          if ! found=$(aws ecr batch-get-image --repository-name "$repository" --image-ids imageTag="$TAG" --query 'length(images)' --output text 2>&1); then
+            echo "::error::Couldn't read the registry $repository: $found. infra/bootstrap creates the registries and the roles (docs/TERRAFORM.md)."
+            exit 1
+          fi
+          if [ "$found" = 1 ]; then
+            echo "$repository:$TAG is already in the registry."
+            echo "$image=true" >> "$GITHUB_OUTPUT"
+          elif [ "$BUILD" != true ]; then
+            echo "::error::$repository:$TAG isn't in the registry, so there is nothing to roll back to (production keeps its last 30 images). Revert the change on main and publish that instead."
+            exit 1
+          fi
+        done
+
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      if: inputs.build == 'true' && (steps.built.outputs.app != 'true' || steps.built.outputs.api != 'true')
+
+    - name: Build the app image
+      if: inputs.build == 'true' && steps.built.outputs.app != 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: apps/app/Dockerfile
+        push: true
+        platforms: linux/amd64
+        tags: ${{ steps.ecr.outputs.registry }}/rc-landing-app${{ steps.hosts.outputs.registries }}:${{ inputs.tag }}
+        # Public (browser) values are baked in at build time, so each stage gets its own image.
+        build-args: |
+          NEXT_PUBLIC_SITE_URL=https://${{ steps.hosts.outputs.app }}
+          NEXT_PUBLIC_API_URL=https://${{ steps.hosts.outputs.api }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ steps.hosts.outputs.turnstile }}
+          NEXT_PUBLIC_GOOGLE_SIGN_IN=${{ steps.hosts.outputs.google }}
+        cache-from: ${{ steps.hosts.outputs.cache && format('type=gha,scope={0}-app', steps.hosts.outputs.cache) || '' }}
+        cache-to: ${{ steps.hosts.outputs.cache && format('type=gha,mode=max,scope={0}-app', steps.hosts.outputs.cache) || '' }}
+
+    - name: Build the API image
+      if: inputs.build == 'true' && steps.built.outputs.api != 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: apps/api/Dockerfile
+        push: true
+        platforms: linux/amd64
+        tags: ${{ steps.ecr.outputs.registry }}/rc-landing-api${{ steps.hosts.outputs.registries }}:${{ inputs.tag }}
+        cache-from: ${{ steps.hosts.outputs.cache && format('type=gha,scope={0}-api', steps.hosts.outputs.cache) || '' }}
+        cache-to: ${{ steps.hosts.outputs.cache && format('type=gha,mode=max,scope={0}-api', steps.hosts.outputs.cache) || '' }}

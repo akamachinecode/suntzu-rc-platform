@@ -11,6 +11,7 @@ A system is its catalog of bits. Reading this catalog is the fastest way to know
 | [auth.email-link](./auth.email-link.md)                 | Someone signs in with a link by email                  | verified     | `e2e/auth.email-link.e2e.ts`, + 1 unit test                |
 | [auth.email-code](./auth.email-code.md)                 | Someone signs in by typing the code from the email     | verified     | `e2e/auth.email-code.e2e.ts`, + 3 unit tests               |
 | [auth.google](./auth.google.md)                         | Someone signs in with Google                           | not verified | manual (needs Google credentials)                          |
+| [auth.session-end](./auth.session-end.md)               | A user whose session ended is asked to sign in again   | verified     | `e2e/auth.session-end.e2e.ts`                              |
 | [account.get](./account.get.md)                         | A member opens My SunTzu RC                            | verified     | `e2e/account.get.e2e.ts`                                   |
 | [account.update](./account.update.md)                   | A member changes their settings                        | verified     | `e2e/account.update.e2e.ts`                                |
 | [account.delete](./account.delete.md)                   | A member deletes their account                         | verified     | `e2e/account.delete.e2e.ts`                                |
@@ -72,7 +73,14 @@ A system is its catalog of bits. Reading this catalog is the fastest way to know
 
 1. Copy [`_template.md`](./_template.md) to `<area>.<action>.md` (for example `contact.send.md`, `notes.create.md`).
 2. Fill in every field; write "none yet" rather than leaving one out (except **Test**, which every bit needs).
-3. Write its end-to-end test in `e2e/<area>.<action>.e2e.ts`, inside `test.describe("<area>.<action>", …)`, so `pnpm test:e2e --grep <area>.<action>` runs it. It does what a person would do (open the page, fill the form, read the answer) and checks what they would see. If it touches someone's data, add the "another member can't" and "signed out can't" cases. Jobs that read the internet (the engine, the census) are proved by the tests that run their code on saved copies of real pages and files.
+3. Write its end-to-end test in `e2e/<area>.<action>.e2e.ts`, inside `test.describe("<area>.<action>", …)`, so `pnpm test:e2e --grep <area>.<action>` runs it. It does what a person would do (open the page, fill the form, read the answer) and checks what they would see, including `expectAccessible(page)` after each screen and state (`docs/ACCESSIBILITY.md`). If it touches someone's data, add the "another member can't" and "signed out can't" cases. A bit with `Screen: none` (an API for other systems, a webhook, a scheduled job) can be tested through its API; its test says `// a11y: none — <reason>`. Jobs that read the internet (the engine, the census) are proved by the tests that run their code on saved copies of real pages and files.
 4. Add or update its row in the catalog above, in the same pull request as the code change.
 
-`pnpm check` runs `pnpm check:bits`, which fails when a bit has no doc, no catalog row or no test, or when a test or the code (`@Bit("…")`) names a bit that has no doc.
+`pnpm check` runs `pnpm check:bits`, which fails when a bit has no doc, no catalog row, no `Screen:` line or no test, when a bit with a screen has no end-to-end test that calls `expectAccessible(page)`, when a test or the code names a bit that has no doc, or when an API route (`@Get()`, `@Post()`… in a NestJS controller) doesn't name its bit with `@Bit("<area>.<action>")` or say `// bit: none — <reason>` above it. "Tested by hand" (`manual:`) isn't a test.
+
+## Known problems
+
+A project that existed before these rules may have bits tested by hand, bits with a screen but only an API test, or API routes that name no bit. The stack upgrade that brought the rules recorded them in `e2e/bits-baseline.json` (one line per bit: `manual`, `no-browser-test` or `no-a11y-check`; one per route, `GET /notes/:id`) instead of stopping every build. What's on the list doesn't fail; a new bit like that does, and the list only gets shorter:
+
+- **Write the bit's end-to-end test (or give the route its `@Bit()` and doc), then run `pnpm baseline:prune`.** If you don't, `pnpm check:bits` fails with "well done: run `pnpm baseline:prune`", so a fixed bit can't slip back.
+- Never add a bit to the list by hand; `pnpm baseline:record` only runs during a stack upgrade. A missing `Screen:` line can't be recorded: write it. The list is reviewed by Itaca engineering (`.github/CODEOWNERS`); see `docs/ACCESSIBILITY.md`, "Known problems", for the other lists.

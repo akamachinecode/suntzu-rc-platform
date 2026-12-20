@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi } from "./data.ts";
 import { API, CREW_INBOX } from "./env.ts";
 import { codeIn, inbox, waitForMail } from "./mail.ts";
@@ -21,6 +22,7 @@ test.describe("hosts.claim", () => {
     await expect(
       page.getByRole("radio", { name: /An email at the club's own domain/ }),
     ).toBeChecked();
+    await expectAccessible(page);
 
     const address = addressAt(DOMAIN);
     const since = new Date();
@@ -42,6 +44,7 @@ test.describe("hosts.claim", () => {
       .filter({ has: page.getByRole("heading", { name: NAME }) });
     await expect(claim.getByText("Waiting to be verified")).toBeVisible();
     await expect(claim.getByLabel(`Code from the email to your ${DOMAIN} address`)).toBeVisible();
+    await expectAccessible(page);
 
     // One code every few minutes: the club's inbox isn't flooded.
     const again = await page.request.post(`${API}/organise/claims`, {
@@ -69,6 +72,7 @@ test.describe("hosts.claim", () => {
     await expect(page.getByRole("status").filter({ hasText: /\S/ })).toHaveCount(1);
     await expect(page.getByLabel("Address at the club's domain")).toHaveValue(elsewhere);
     await expect(page.getByLabel("Your club or track")).toHaveValue(CLUB);
+    await expectAccessible(page);
     expect(inbox(elsewhere).filter((mail) => mail.subject.includes(NAME))).toHaveLength(0);
     const mine = await page.request.get(`${API}/organise`);
     expect(await mine.json()).toEqual([]);
@@ -97,6 +101,7 @@ test.describe("hosts.claim", () => {
       .filter({ has: page.getByRole("heading", { name: NAME }) });
     await expect(claim.getByText("Waiting to be verified")).toBeVisible();
     await expect(claim.getByText("The crew is checking.")).toBeVisible();
+    await expectAccessible(page);
     const mail = await waitForMailWith(CREW_INBOX, note, since);
     expect(mail.subject).toBe(`Club claim to check: ${NAME}`);
 
@@ -104,6 +109,7 @@ test.describe("hosts.claim", () => {
     await crew.goto("/crew/claims");
     const waiting = crew.getByRole("listitem").filter({ hasText: email });
     await expect(waiting).toContainText(`says they run ${NAME}`);
+    await expectAccessible(crew);
     await crew.context().close();
 
     // Tidy up: the crew turns it down, so claims don't pile up run after run (hosts.verify tests
@@ -139,6 +145,7 @@ test.describe("hosts.claim", () => {
     expect(status!.websiteCode).toMatch(/^servo-verify-[0-9a-f]{10}$/);
     await expect(claim.getByText(status!.websiteCode, { exact: true })).toBeVisible();
     await expect(claim.getByRole("button", { name: `Check my website for ${NAME}` })).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("signed out, the page asks to sign in first, and the API answers 401", async ({
@@ -151,6 +158,7 @@ test.describe("hosts.claim", () => {
       `/sign-in?next=${encodeURIComponent(`/organise?club=${CLUB}`)}`,
     );
     await expect(page.getByRole("button", { name: "Claim it" })).toHaveCount(0);
+    await expectAccessible(page);
 
     const visitor = await playwright.request.newContext();
     await expectStatus(

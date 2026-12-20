@@ -25,16 +25,17 @@ export function SiteFrame({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <header className="sticky top-0 z-50 bg-background pt-[env(safe-area-inset-top)] pb-[var(--header-air)]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-5 sm:px-6">
+        {/* Below 360px (the narrowest phones, and 400% zoom): tighter, so nothing scrolls sideways. */}
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 min-[360px]:gap-6 min-[360px]:px-5 sm:px-6">
           <Link
             href="/"
             aria-label={`${SITE.name} home`}
-            className="flex h-11 shrink-0 items-center text-2xl xl:text-3xl"
+            className="flex h-11 shrink-0 items-center text-xl min-[360px]:text-2xl xl:text-3xl"
           >
             <Wordmark />
           </Link>
           <MainNav />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 min-[360px]:gap-3">
             <SiteSearch />
             <AccountButton />
             <Button asChild className="max-lg:hidden">

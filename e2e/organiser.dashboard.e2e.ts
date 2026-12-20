@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { addOpenDay, expectStatus, newMember, signedInOrganiser } from "./organisers.ts";
@@ -21,6 +22,7 @@ test.describe("organiser.dashboard", () => {
       .getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name: NAME }) });
     await expect(claim.getByText("Verified", { exact: true })).toBeVisible();
+    await expectAccessible(page);
     await claim.getByRole("link", { name: "Open the club dashboard" }).click();
 
     await expect(page).toHaveURL(new RegExp(`/organise/${CLUB}$`));
@@ -41,6 +43,7 @@ test.describe("organiser.dashboard", () => {
       "href",
       `/embed/clubs/${CLUB}`,
     );
+    await expectAccessible(page);
   });
 
   test("it counts who follows the club and who is going to each event", async ({
@@ -111,6 +114,7 @@ test.describe("organiser.dashboard", () => {
       `/organise?club=${OTHER}`,
     );
     await expect(page.getByText("Coral Springs RC Track")).toHaveCount(0);
+    await expectAccessible(page);
     await expectStatus(await page.request.get(`${API}/organise/${OTHER}`), 403);
     await expectStatus(await page.request.get(`${API}/organise/no-such-club`), 404);
   });
@@ -129,6 +133,7 @@ test.describe("organiser.dashboard", () => {
     await page.goto(`/organise/${CLUB}`);
     await expect(page.getByRole("heading", { level: 1, name: "Not yet" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Your events" })).toHaveCount(0);
+    await expectAccessible(page);
     await expectStatus(await page.request.get(`${API}/organise/${CLUB}`), 403);
   });
 });

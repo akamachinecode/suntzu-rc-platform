@@ -1,0 +1,108 @@
+name: Delete staging
+
+# Deletes what infra/ created for staging, by hand only (docs/DEPLOY.md, "Staging asleep and awake"):
+# Actions → Delete staging → Run workflow, on main, typing delete-staging. Nothing runs it on its own: to
+# save money while nobody uses staging, it sleeps (staging-sleep.yml). Staging's data is made up, so nothing
+# is lost; it never touches production.
+#
+# The next staging deploy creates it again, in about 20 minutes: a push to main, a change of the staging
+# label, or Actions → Staging → Run workflow. A project without infra/staging.tfvars.json has no staging.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type delete-staging to delete staging (its database, containers, load balancer, DNS records and Access)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+
+jobs:
+  delete:
+    name: Delete staging
+    # On demand (spot=false) on RunsOn: a deletion that's interrupted halfway leaves Terraform's state locked
+    # and staging half deleted.
+    runs-on: ${{ vars.RUNS_ON_RUNNER && format('runs-on={0}/{1}/spot=false', github.run_id, vars.RUNS_ON_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    # Staging's deploy role (AWS_DEPLOY_ROLE_ARN of the staging environment, which accepts only main).
+    environment: staging
+    # The same group as "Deploy to staging": never in the middle of a staging deploy, and never cancelled.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC: short-lived AWS credentials for staging's deploy role, no access keys stored in GitHub
+    steps:
+      - name: Only main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Delete staging only runs on main, and this run is on $GITHUB_REF."
+            exit 1
+          fi
+
+      - name: Confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != delete-staging ]; then
+            echo "::error::Nothing was deleted: type delete-staging to delete staging. To save money while nobody uses it, it sleeps on its own (Actions → Staging sleep)."
+            exit 1
+          fi
+
+      # main at this run's commit: its infra/ knows what staging has.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Is there a staging?
+        id: staging
+        run: |
+          if [ -f infra/staging.tfvars.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "This project has no staging (no \`infra/staging.tfvars.json\`): nothing to delete." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.staging.outputs.exists == 'true'
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Delete staging
+        if: steps.staging.outputs.exists == 'true'
+        working-directory: infra
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_IN_AUTOMATION: "1"
+          TF_VAR_image_tag: staging-delete # infra/ requires it; deleting doesn't use it
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config="bucket=rc-landing-tfstate-${account}"
+          # Only the staging workspace, written here: nothing in this workflow can choose another one, and
+          # production's database and load balancer refuse deletion anyway.
+          if ! terraform workspace select staging; then
+            echo "Staging was never created: nothing to delete." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          terraform plan -destroy -input=false -var-file=staging.tfvars.json -out=tfplan
+          { echo '### Deleted from staging'; echo '```'; terraform show -no-color tfplan | sed -n 's/^ *# \(.*\) will be destroyed$/\1/p' | head -n 300; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          terraform apply -input=false tfplan
+          {
+            echo "Staging is deleted. The next staging deploy creates it again (about 20 minutes): a push to main, a change of the \`staging\` label, or Actions → Staging → Run workflow."
+            echo ""
+            echo "Values you set by hand under \`/rc-landing/staging/\` stay. Staging's origin lock value (\`origin-verify-header\`) was created by Terraform, so it comes back as \`off\`: if you had set one, set it again once staging is back, then run Staging (docs/DEPLOY.md, \"Staging asleep and awake\")."
+          } >> "$GITHUB_STEP_SUMMARY"

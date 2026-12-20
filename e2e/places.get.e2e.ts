@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent, inDays } from "./data.ts";
 import { AN_EVENT, structuredData, word } from "./public.ts";
@@ -29,6 +30,7 @@ test.describe("places.get", () => {
       page.getByText("10875 W Atlantic Ave, Delray Beach, Palm Beach County"),
     ).toBeVisible();
     await expect(page.getByText("FAA-recognised area (FRIA)", { exact: true })).toBeVisible();
+    await expectAccessible(page);
 
     const visit = page.getByRole("region", { name: /^How to visit: / });
     await expect(visit).toBeVisible();
@@ -84,6 +86,7 @@ test.describe("places.get", () => {
       "href",
       "https://www.google.com/maps/dir/?api=1&destination=26.45375,-80.21727",
     );
+    await expectAccessible(page);
   });
 
   test("an unknown place shows the 404 page and isn't indexed; the API answers 404", async ({
@@ -100,6 +103,7 @@ test.describe("places.get", () => {
       "content",
       /noindex/,
     );
+    await expectAccessible(page);
     expect((await request.get(`${API}/places/${slug}`)).status()).toBe(404);
   });
 });

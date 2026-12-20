@@ -53,6 +53,27 @@ How to use and keep it:
 - **Why:** making a check pass by weakening it hides the bug it found.
 - **Added:** 2026-11-18
 
+### C-07 · New or changed screen
+
+- **Trigger:** a new or changed page, form, dialog, menu or component that people see.
+- **Check:** its bit's test calls `expectAccessible(page)` after each state (empty, with errors, open, done); you used it with the keyboard only (Tab order, visible focus, Escape closes); colours come from the theme; a new public page is in the sitemap, so `e2e/accessibility.e2e.ts` checks it. A new kind of screen gets the review by a person in `docs/ACCESSIBILITY.md`.
+- **Why:** golden rule 8 and WCAG 2.2 AA. Automatic checks find about a third of accessibility problems, and only on the states a test reaches.
+- **Added:** 2026-11-19
+
+### C-08 · Personal data, cookies or an outside service
+
+- **Trigger:** a new table column, schema field or form field for a person (name, email, phone, address, birth date, IP address, document or tax number…); a new cookie; a new outside service, script, font, embed or `fetch` to another domain.
+- **Check:** `docs/PRIVACY.md` lists it (what, where, why, for how long, who else sees it); a host loaded by public pages is in `e2e/privacy.ts` with its reason; nothing personal reaches logs, traces or tests; sensitive data (health, minors, payments, documents) went through `/security` and Itaca engineering.
+- **Why:** golden rule 11. "What do you keep about me?" must have an answer, and a cookie or a tracker needs consent.
+- **Added:** 2026-12-20
+
+### C-09 · Pictures and other media
+
+- **Trigger:** a new or changed picture, video or `<img>`, or a change to `images` in `next.config.ts`.
+- **Check:** pictures go through the framework's picture component (`<Image>` from `next/image` in an app, `<Image>`/`<Picture>` from `astro:assets` on a website) with `alt` and their size; no plain `<img>` for a picture in the project; no file over 500 KB or video in the repository. In an app, the zone has the cache rule of `docs/CLOUDFLARE.md`, "Caching the app's pictures" (`cf-cache-status: HIT` on a `/_next/image` address), and `images.formats` is unchanged.
+- **Why:** unoptimised pictures are the usual reason a page is slow. An app resizes them in its container and loses them on every deploy, so without Cloudflare's copy every deploy makes the site slow and busy; Cloudflare's cache ignores `Vary: Accept`, so a second picture format could reach a browser that can't show it.
+- **Added:** 2026-12-20
+
 ## This platform
 
 ### C-10 · New or changed API route
@@ -138,7 +159,7 @@ How to use and keep it:
 
 ### C-20 · Infrastructure change
 
-- **Trigger:** any change under `infra/` or `.github/workflows/deploy.yml` / `infra.yml`.
+- **Trigger:** any change under `infra/` or `.github/` (the workflows, their scripts in `.github/pipeline/`, `.github/actions/`).
 - **Check:** `terraform fmt -recursive infra` and `terraform validate` pass; no secret values in `.tf` or `.tfvars` (only SSM parameter names); IAM keeps the smallest permissions; the person asked for it explicitly (golden rule 7); Itaca engineering reviews it.
-- **Why:** these files change production directly.
+- **Why:** these files change production directly, and decide what reaches it.
 - **Added:** 2026-11-18

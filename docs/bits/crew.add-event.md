@@ -2,6 +2,7 @@
 
 - **Trigger:** "Publish event" in "Add an event" on `/crew`.
 - **Who:** the crew; anyone else gets 403 (401 signed out).
+- **Screen:** `/crew`
 - **Path:** `crew/add-event-form.tsx` → `addEvent` (`crew/actions.ts`) → `POST /crew/events` (`manualEvent`) → `publishManual` (`apps/api/src/events/manual.ts`).
 - **Data:** writes `events` (published, status `announced`), a `sightings` row from the `servo-crew` source linked to it, `changes`, and a `series` for yearly kinds (fly-ins, competitions, shows, swap meets).
 - **Rules:** published at once, with a link to see it; when the engine later reads the same event on the web, resolve links it here. The crew can name the club in the API (`host`); the form has no field for it, so a place on SunTzu RC brings its club.

@@ -15,7 +15,7 @@ Fix the cause, not the symptom, and prove it.
 6. **Prove it** with `/verify`: the new test passes, nothing else broke, and you saw it working. At most three rounds: if it still fails, stop and explain what you found.
 7. **Update the docs.** If the bit's behaviour or its known errors changed, update `docs/bits/<id>.md`. If the cause reveals a decision or a risk, add it to `docs/DECISIONS.md`.
 8. **Could a check have caught it?** If this bug can be spotted from a diff ("a query without the owner filter", "a new variable missing in production"), propose a new item for `docs/CHECKS.md` (trigger, check, why, this pull request) to the person. It goes in its own pull request, never in this one.
-9. **Deliver it** with `/ship`.
+9. **Deliver it** in a pull request (`AGENTS.md`, "Git & GitHub").
 
 **Security findings** (the `NOT MET` rows of a `/security` report, or a named problem like a leaked key): fix only the selected rows, smallest change first. Every authorization or data-isolation fix adds its end-to-end test with an "another user" and a "lower role or signed out" case that fails without the fix. Then run `/security` again on those rows, at most three passes. A leaked key stays `NOT MET` until the person confirms it was rotated: never read, print or rotate it yourself.
 
