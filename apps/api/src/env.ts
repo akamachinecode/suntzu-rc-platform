@@ -27,7 +27,6 @@ const schema = z.object({
   // "file" writes each one as JSON into MAIL_DIR (the end-to-end tests read them; never in production).
   MAIL_TRANSPORT: z.enum(["log", "ses", "file"]).default("log"),
   MAIL_DIR: z.string().default(".mail"),
-  MAIL_FROM: z.string().default("SunTzu RC <hello@suntzurc.com>"),
   // The AWS project's region (SES, S3, Bedrock).
   AWS_REGION: z.string().default("us-east-2"),
   // Sign in with Google: set both to turn it on (Google Cloud console → OAuth client ID).
@@ -68,6 +67,11 @@ export const env = schema
   .refine((value) => !(value.NODE_ENV === "production" && value.MAIL_TRANSPORT === "file"), {
     message: "MAIL_TRANSPORT=file is for tests only: production sends email with SES.",
     path: ["MAIL_TRANSPORT"],
+  })
+  .refine((value) => !(value.MAIL_TRANSPORT === "ses" && !value.EMAIL_SENDER), {
+    message:
+      "MAIL_TRANSPORT=ses sends from EMAIL_SENDER only (the stage's notifications address, set by infra/).",
+    path: ["EMAIL_SENDER"],
   })
   .parse(process.env);
 export type Env = typeof env;

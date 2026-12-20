@@ -128,14 +128,12 @@ locals {
     AUTH_COOKIE_PREFIX  = local.cookie_prefix
     AWS_REGION          = data.aws_region.current.region
     MAIL_TRANSPORT      = "ses"
-    MAIL_FROM           = var.email.from
     ENGINE_SNAPSHOT_DIR = "s3://${aws_s3_bucket.snapshots.bucket}"
     # AI extraction of pasted flyers (Claude on Bedrock). Needs model access in the Bedrock console
     # of this region; until then submissions fall back to the crew's inbox.
     BEDROCK_MODEL_ID          = "anthropic.claude-opus-5-5"
     BEDROCK_FALLBACK_MODEL_ID = "anthropic.claude-opus-4-8"
-    # The stack's sender for this stage (module.email below). The code still sends from MAIL_FROM
-    # until this address is verified in every stage (docs/DECISIONS.md, 2026-12-20).
+    # The only address the API and its jobs send email from (module.email below).
     EMAIL_SENDER = module.email.address
   }
 }
@@ -200,7 +198,6 @@ module "api" {
     AUTH_COOKIE_PREFIX        = local.api_environment.AUTH_COOKIE_PREFIX
     AWS_REGION                = local.api_environment.AWS_REGION
     MAIL_TRANSPORT            = local.api_environment.MAIL_TRANSPORT
-    MAIL_FROM                 = local.api_environment.MAIL_FROM
     ENGINE_SNAPSHOT_DIR       = local.api_environment.ENGINE_SNAPSHOT_DIR
     BEDROCK_MODEL_ID          = local.api_environment.BEDROCK_MODEL_ID
     BEDROCK_FALLBACK_MODEL_ID = local.api_environment.BEDROCK_FALLBACK_MODEL_ID

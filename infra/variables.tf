@@ -20,10 +20,9 @@ variable "cookie_domain" {
 }
 
 variable "email" {
-  description = "Amazon SES: the domain this stage sends from (verified with DKIM in Cloudflare; a different one per stage, inside the Cloudflare zone) and the From address."
+  description = "The stage's mail domain for DMARC (production: the bare domain; email itself goes out from module.email's notifications subdomain)."
   type = object({
     domain = string
-    from   = string
     # Addresses that receive the stage's DMARC aggregate reports (rua), if any.
     dmarc_reports = optional(list(string), [])
   })

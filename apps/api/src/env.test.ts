@@ -32,8 +32,23 @@ describe("env", () => {
     expect(env).toMatchObject({ MAIL_TRANSPORT: "file", MAIL_DIR: "/tmp/mail" });
   });
 
-  it("sends with SES in production", async () => {
-    const { env } = await load({ ...required, NODE_ENV: "production", MAIL_TRANSPORT: "ses" });
-    expect(env.MAIL_TRANSPORT).toBe("ses");
+  it("sends with SES in production, from the stage's notifications address", async () => {
+    const { env } = await load({
+      ...required,
+      NODE_ENV: "production",
+      MAIL_TRANSPORT: "ses",
+      EMAIL_SENDER: "no-reply@notifications.example.test",
+    });
+    expect(env).toMatchObject({
+      MAIL_TRANSPORT: "ses",
+      EMAIL_SENDER: "no-reply@notifications.example.test",
+    });
+  });
+
+  // Never a guessed sender (the bare domain): SES sends from EMAIL_SENDER only (infra/ sets it).
+  it("refuses to send with SES without EMAIL_SENDER", async () => {
+    await expect(
+      load({ ...required, NODE_ENV: "production", MAIL_TRANSPORT: "ses" }),
+    ).rejects.toThrow(/MAIL_TRANSPORT=ses sends from EMAIL_SENDER only/);
   });
 });
