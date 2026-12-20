@@ -47,6 +47,11 @@ export default defineConfig({
   outputDir: "test-results",
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // Two minutes a test instead of Playwright's 30 seconds, for one test: the stack's whole-site check
+  // (e2e/accessibility.e2e.ts) runs axe on every page of the sitemap in a single test, about 45 pages
+  // here (every club, place and event has its own), and the guides' figures take seconds each on CI's
+  // two cores (it stopped at the 16th page). A time budget, not a quality bar: every check is the same.
+  timeout: 120_000,
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",
