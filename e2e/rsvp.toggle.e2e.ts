@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent, inDays } from "./data.ts";
 import { followingOf, go, newMember, peopleOf, signedOut } from "./members.ts";
@@ -23,6 +24,7 @@ test.describe("rsvp.toggle", () => {
     await expect(
       page.getByRole("button", { name: "Following", exact: true, pressed: true }),
     ).toBeVisible();
+    await expectAccessible(page);
     expect(await peopleOf(playwright, "event", event.slug)).toEqual({ following: 1, going: 1 });
 
     await page.goto("/me");
@@ -31,6 +33,7 @@ test.describe("rsvp.toggle", () => {
         .getByRole("region", { name: "Where you're going" })
         .getByRole("link", { name: event.name }),
     ).toBeVisible();
+    await expectAccessible(page);
 
     await page.goto(`/events/${event.slug}`);
     await page.getByRole("button", { name: "Going", exact: true, pressed: true }).click();
@@ -60,6 +63,7 @@ test.describe("rsvp.toggle", () => {
     await page.goto(`/events/${over.slug}`);
     await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: "I'm going" })).toHaveCount(0);
+    await expectAccessible(page);
   });
 
   test("another member can't take someone else's “going” back", async ({ playwright }) => {

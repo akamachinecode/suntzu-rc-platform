@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser } from "./data.ts";
 import { API } from "./env.ts";
 import { expectStatus, newMember, signedInOrganiser } from "./organisers.ts";
@@ -38,6 +39,7 @@ test.describe("organiser.update-club", () => {
     await form.getByRole("checkbox", { name: /We welcome newcomers/ }).check();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form.getByRole("status")).toHaveText("Saved.");
+    await expectAccessible(page);
 
     await page.goto(`/clubs/${CLUB}`);
     await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
@@ -47,6 +49,7 @@ test.describe("organiser.update-club", () => {
       website,
     );
     await expect(page.getByText("New to RC? This club welcomes newcomers.")).toBeVisible();
+    await expectAccessible(page);
     expect(await publicHost(page, CLUB)).toMatchObject({
       summary,
       url: website,
@@ -90,6 +93,7 @@ test.describe("organiser.update-club", () => {
     // Spec 0010: every form keeps what was typed after a mistake (soft, so both fields are checked).
     await expect.soft(form.getByLabel("Website")).toHaveValue("ftp://sarasotasilentflyers.com");
     await expect.soft(form.getByLabel("About the club, in a line or two")).toHaveValue(summary);
+    await expectAccessible(page);
   });
 
   test("only this club's verified organisers change it", async ({ playwright, request }) => {

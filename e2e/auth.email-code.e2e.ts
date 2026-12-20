@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { codeIn, inbox, waitForMail } from "./mail.ts";
 import { newEmail } from "./people.ts";
 
@@ -21,6 +22,7 @@ test.describe("auth.email-code", () => {
   test("a new visitor types the code and lands on My SunTzu RC, signed in", async ({ page }) => {
     const email = newEmail("code");
     const mail = await askForEmail(page, email, "/sign-in?next=/me");
+    await expectAccessible(page);
     // One email, with the code in the body and never in the subject.
     expect(inbox(email)).toHaveLength(1);
     expect(mail.subject).not.toMatch(/\d{6}/);
@@ -44,6 +46,7 @@ test.describe("auth.email-code", () => {
     await expect(
       page.getByText("That code isn't right. Check the email and try again."),
     ).toBeVisible();
+    await expectAccessible(page);
 
     await page.getByLabel("Code from the email").fill(code);
     await page.getByRole("button", { name: "Sign in with the code" }).click();

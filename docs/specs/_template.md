@@ -43,6 +43,7 @@ From `/security` (design mode), when the feature touches sign-in, users, permiss
 ## How we'll verify
 
 - Bit `area.action`: `e2e/area.action.e2e.ts` covers the criteria above (and the abuse cases).
+- Accessibility: the screens it adds or changes pass `expectAccessible` in each state, and work with the keyboard only (`docs/ACCESSIBILITY.md`).
 - What can only be checked by hand, and how.
 
 ## Slices

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { API } from "./env.ts";
 import { AN_EVENT, floridaDate, word } from "./public.ts";
@@ -52,6 +53,7 @@ test.describe("search.query", () => {
       "href",
       `/events/${next.slug}`,
     );
+    await expectAccessible(page);
 
     // The tabs keep the search: only events, then clubs (none here).
     const tabs = page.getByRole("navigation", { name: "Kinds of result" });
@@ -84,6 +86,7 @@ test.describe("search.query", () => {
     await opener.click();
     const box = page.getByRole("dialog", { name: "Search SunTzu RC" });
     await expect(box).toBeVisible();
+    await expectAccessible(page);
     await page.keyboard.press("Escape");
     await expect(box).toBeHidden();
     await expect(opener).toBeFocused();
@@ -115,6 +118,7 @@ test.describe("search.query", () => {
     ).toBeVisible();
     await expect(box.getByRole("option", { name: "This weekend" })).toBeVisible();
     await expect(box.getByRole("option", { name: "Can I fly here?" })).toBeVisible();
+    await expectAccessible(page);
 
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`/search?q=${NOTHING}`);
@@ -131,6 +135,7 @@ test.describe("search.query", () => {
       "href",
       "/places/can-i-fly-here",
     );
+    await expectAccessible(page);
   });
 
   test("a new event is found by its name at once, even when it looks like a word the site knows", async ({
@@ -156,6 +161,7 @@ test.describe("search.query", () => {
   }) => {
     await page.goto("/search");
     await expect(page.getByRole("heading", { level: 1, name: "Search SunTzu RC" })).toBeVisible();
+    await expectAccessible(page);
     await page.getByRole("searchbox").fill("bush pilots");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL("/search?q=bush+pilots");

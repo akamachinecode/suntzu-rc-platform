@@ -159,8 +159,9 @@ export function SiteFooter() {
             <span key={ink} className={cn("size-3 border border-background/40", ink)} />
           ))}
         </span>
+        {/* "#top" is the top of the page in every browser (HTML standard), and a valid link target. */}
         <a
-          href="#"
+          href="#top"
           className="tap inline-flex items-center gap-1.5 font-semibold text-background/80 hover:text-background"
         >
           Back to the top

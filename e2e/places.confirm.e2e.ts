@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser } from "./data.ts";
 import { API } from "./env.ts";
 import { expectStatus, newMember, signedInOrganiser } from "./organisers.ts";
@@ -44,6 +45,7 @@ test.describe("places.confirm", () => {
     // The dashboard keeps showing what was confirmed (soft, so the place page is checked too).
     await expect.soft(field.getByLabel("Who can use it")).toHaveValue(access);
     await expect(field.getByLabel("Notes for visitors")).toHaveValue(notes);
+    await expectAccessible(page);
 
     await page.goto(`/places/${PLACE}`);
     await expect(page.getByRole("heading", { level: 1, name: "Dyer Park" })).toBeVisible();
@@ -60,6 +62,7 @@ test.describe("places.confirm", () => {
     await expect(page.getByRole("region", { name: "Where this comes from" })).toContainText(
       `last checked ${today}`,
     );
+    await expectAccessible(page);
   });
 
   test("only the club's own places, and only its verified organisers", async ({

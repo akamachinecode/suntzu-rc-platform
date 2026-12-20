@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import {
@@ -38,6 +39,7 @@ test.describe("crew.decide", () => {
     const review = card(page, name);
     await review.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(review).toHaveCount(0);
+    await expectAccessible(page);
 
     await page.goto(`/events/${slug}`);
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
@@ -67,6 +69,7 @@ test.describe("crew.decide", () => {
     const review = card(page, name);
     await review.getByRole("button", { name: "Correct", exact: true }).click();
     await review.getByLabel("Name").fill(fixed);
+    await expectAccessible(page);
     await review.getByLabel("First day").fill(right);
     await review.getByRole("button", { name: "Save and close" }).click();
     await expect(review).toHaveCount(0);
@@ -95,6 +98,7 @@ test.describe("crew.decide", () => {
     await page.goto("/crew");
     const review = card(page, name);
     await expect(review.getByRole("definition").filter({ hasText: "Cancelled" })).toBeVisible();
+    await expectAccessible(page);
     await review.getByRole("button", { name: "Ignore", exact: true }).click();
     await expect(review).toHaveCount(0);
 

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi } from "./data.ts";
 import { API } from "./env.ts";
 import { nonsense, openCrewConsole, type PlaywrightApi } from "./forms.ts";
@@ -38,6 +39,7 @@ test.describe("search.misses", () => {
     // "aa" first: rows with the same count are listed alphabetically, so it stays in the top 50.
     const words = `aa${nonsense(10)} ${nonsense(8)}`;
     await searchNothing(page, words);
+    await expectAccessible(page);
     expect((await misses(playwright)).find((miss) => miss.words === words)).toMatchObject({
       searches: 1,
       results: 0,
@@ -56,6 +58,7 @@ test.describe("search.misses", () => {
       .filter({ hasText: words });
     await expect(row.getByRole("cell")).toHaveText([words, "2", "0", /^[A-Z][a-z]{2} \d{1,2}$/]);
     await expect(row.getByRole("link", { name: words })).toHaveAttribute("href", /^\/search\?q=/);
+    await expectAccessible(crew);
     await crew.context().close();
   });
 
@@ -102,5 +105,6 @@ test.describe("search.misses", () => {
     await page.goto("/crew");
     await expect(page.getByRole("heading", { level: 1, name: "Crew only" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Searched, not found" })).toHaveCount(0);
+    await expectAccessible(page);
   });
 });

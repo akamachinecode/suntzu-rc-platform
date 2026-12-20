@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { createNote, newMember, signedOut } from "./members.ts";
 import { signedIn } from "./people.ts";
@@ -11,6 +12,7 @@ test.describe("notes.list", () => {
     await page.goto("/notes");
     await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
     await expect(page.getByText("No notes yet.")).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("a member sees their notes, newest first", async ({ page }) => {

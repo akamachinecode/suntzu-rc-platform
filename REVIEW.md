@@ -10,7 +10,8 @@ For whoever reviews a pull request here: a person, Claude Code Review or another
 4. **Proof.** The pull request shows the proof from `/verify`: checks, the bits' end-to-end tests, what was seen working. Every new or changed bit has its doc in `docs/bits/` and a test that would fail without the change.
 5. **Triggered checks.** The items of `docs/CHECKS.md` whose trigger matches the diff were done.
 6. **Weakened checks.** No `.skip`, `.only`, retries, `sleep`, lowered limits or disabled rules; no change to `docs/CHECKS.md`, `REVIEW.md`, `.claude/` or CI mixed into a feature.
-7. **The standard.** `AGENTS.md`: the stack, pnpm, TypeScript, shadcn/ui, decisions recorded in `docs/DECISIONS.md`.
+7. **Accessibility.** New or changed screens are checked with `expectAccessible` in every state their test reaches, work with the keyboard, take colours from the theme and don't add accessibility "overlay" widgets (`docs/ACCESSIBILITY.md`).
+8. **The standard.** `AGENTS.md`: the stack, pnpm, TypeScript, shadcn/ui, decisions recorded in `docs/DECISIONS.md`.
 
 Don't comment on formatting or anything `pnpm check` already enforces.
 

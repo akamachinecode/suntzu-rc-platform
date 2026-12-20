@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { APP } from "./env.ts";
 import { AN_EVENT, word } from "./public.ts";
@@ -70,6 +71,9 @@ test.describe("organiser.widget", () => {
       "href",
       /^https?:\/\/[^/]+\/clubs\/imperial-rc-club$/,
     );
+    // The widget itself, as the frame shows it (the made-up club site around it isn't ours).
+    await page.goto("/embed/clubs/imperial-rc-club");
+    await expectAccessible(page);
   });
 
   test("only the widget may be framed: its headers say so, and a club page won't show in a frame", async ({

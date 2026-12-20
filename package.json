@@ -15,7 +15,7 @@
     "build": "pnpm --recursive build",
     "lint": "pnpm --recursive lint",
     "typecheck": "pnpm --recursive typecheck && tsc -p e2e",
-    "test": "pnpm --recursive run test",
+    "test": "vitest run --dir e2e && pnpm --recursive run test",
     "test:e2e": "pnpm db:up && pnpm build && playwright test --config e2e/playwright.config.ts",
     "test:a11y": "pnpm --filter @workspace/app test:a11y",
     "dev:api": "pnpm --filter @workspace/api dev",
@@ -28,14 +28,18 @@
     "db:seed": "pnpm build:packages && pnpm --filter @workspace/api build && pnpm --filter @workspace/api db:seed",
     "engine": "pnpm build:packages && pnpm --filter @workspace/api build && pnpm --filter @workspace/api engine",
     "census": "pnpm build:packages && pnpm --filter @workspace/api build && pnpm --filter @workspace/api census",
-    "notify": "pnpm build:packages && pnpm --filter @workspace/api build && pnpm --filter @workspace/api notify"
+    "notify": "pnpm build:packages && pnpm --filter @workspace/api build && pnpm --filter @workspace/api notify",
+    "baseline:record": "node e2e/baseline.ts record",
+    "baseline:prune": "node e2e/baseline.ts prune"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.65.1",
     "@types/node": "24.19.2",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
   },
   "packageManager": "pnpm@12.11.2",
   "engines": {

@@ -131,6 +131,7 @@ Open this folder in Claude Code, Cursor, GitHub Copilot or Codex: they read [`AG
 | `/document` | Document the project or a part of it                              |
 | `/ship`     | Deliver a finished change as a pull request, ready for review     |
 | `/takeover` | Pick up someone else's unfinished work                            |
+| `/upgrade`  | Bring the project to the latest Itaca stack, keeping its changes  |
 
 ### Reference project for `create-itaca@0.5.1`
 

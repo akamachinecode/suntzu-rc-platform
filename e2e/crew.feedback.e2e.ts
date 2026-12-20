@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { addFlyIn, feedbackItem, openCrewConsole } from "./forms.ts";
@@ -48,6 +49,7 @@ test.describe("crew.feedback", () => {
       "href",
       `/events/${event.slug}`,
     );
+    await expectAccessible(page);
 
     // "Seen: <event>" for screen readers; the button takes the feedback off the list.
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- test code: the pattern is built from the test's own data.
@@ -101,6 +103,7 @@ test.describe("crew.feedback", () => {
     await page.goto("/crew");
     await expect(page.getByRole("heading", { level: 1, name: "Crew only" })).toBeVisible();
     await expect(page.getByText(note)).toHaveCount(0);
+    await expectAccessible(page);
 
     // Still unseen.
     const list = (await (await crew.get(`${API}/crew/feedback`)).json()) as Feedback[];

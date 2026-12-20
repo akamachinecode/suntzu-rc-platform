@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 import { profileOf, signedOut } from "./members.ts";
 import { crewPage, newEmail, signIn, signedIn } from "./people.ts";
@@ -19,6 +20,7 @@ test.describe("account.get", () => {
       page.getByText("Nothing yet. Look for the bell on events, clubs and fields."),
     ).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Crew console" })).toHaveCount(0);
+    await expectAccessible(page);
 
     // Their own private calendar, in the "Apple or Outlook" button.
     const profile = await profileOf(page.request);
@@ -64,12 +66,14 @@ test.describe("account.get", () => {
     const crew = await crewPage(browser);
     await crew.goto("/me");
     await expect(crew.getByRole("main").getByRole("link", { name: "Crew console" })).toBeVisible();
+    await expectAccessible(crew);
     await crew.context().close();
   });
 
   test("signed out, /me asks to sign in and the API answers 401", async ({ page, playwright }) => {
     await page.goto("/me");
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fme$/);
+    await expectAccessible(page);
 
     const anyone = await signedOut(playwright);
     const response = await anyone.get(`${API}/me`);

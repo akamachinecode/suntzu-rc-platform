@@ -72,7 +72,7 @@ A system is its catalog of bits. Reading this catalog is the fastest way to know
 
 1. Copy [`_template.md`](./_template.md) to `<area>.<action>.md` (for example `contact.send.md`, `notes.create.md`).
 2. Fill in every field; write "none yet" rather than leaving one out (except **Test**, which every bit needs).
-3. Write its end-to-end test in `e2e/<area>.<action>.e2e.ts`, inside `test.describe("<area>.<action>", …)`, so `pnpm test:e2e --grep <area>.<action>` runs it. It does what a person would do (open the page, fill the form, read the answer) and checks what they would see. If it touches someone's data, add the "another member can't" and "signed out can't" cases. Jobs that read the internet (the engine, the census) are proved by the tests that run their code on saved copies of real pages and files.
+3. Write its end-to-end test in `e2e/<area>.<action>.e2e.ts`, inside `test.describe("<area>.<action>", …)`, so `pnpm test:e2e --grep <area>.<action>` runs it. It does what a person would do (open the page, fill the form, read the answer) and checks what they would see, including `expectAccessible(page)` after each screen and state (`docs/ACCESSIBILITY.md`). If it touches someone's data, add the "another member can't" and "signed out can't" cases. Jobs that read the internet (the engine, the census) are proved by the tests that run their code on saved copies of real pages and files.
 4. Add or update its row in the catalog above, in the same pull request as the code change.
 
-`pnpm check` runs `pnpm check:bits`, which fails when a bit has no doc, no catalog row or no test, or when a test or the code (`@Bit("…")`) names a bit that has no doc.
+`pnpm check` runs `pnpm check:bits`, which fails when a bit has no doc, no catalog row or no test, when its test doesn't check accessibility, or when a test or the code (`@Bit("…")`) names a bit that has no doc.

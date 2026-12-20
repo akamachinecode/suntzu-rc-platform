@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, unique } from "./data.ts";
 import { APP, CREW_INBOX } from "./env.ts";
 import { crewMessages, inboxItem, mailsWith, openCrewConsole, waitForMailWith } from "./forms.ts";
@@ -20,6 +21,7 @@ test.describe("contact.send", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Tell us what you want to do." }),
     ).toBeVisible();
+    await expectAccessible(page);
     await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("What can we help with?").selectOption({ label: "Lessons" });
@@ -28,6 +30,7 @@ test.describe("contact.send", () => {
     await expect(page.getByRole("status")).toHaveText(
       "Got it. One of us will reply within a couple of days.",
     );
+    await expectAccessible(page);
 
     const mail = await waitForMailWith(CREW_INBOX, message);
     expect(mail.subject).toBe("New message on SunTzu RC: lessons");
@@ -62,6 +65,7 @@ test.describe("contact.send", () => {
     await expect(page.getByLabel("Email", { exact: true })).toHaveAccessibleDescription(
       /Please enter a valid email address\./,
     );
+    await expectAccessible(page);
     const crew = await crewApi(playwright);
     expect((await crewMessages(crew)).some((item) => item.body === message)).toBe(false);
     await crew.dispose();

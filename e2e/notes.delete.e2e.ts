@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { createNote, newMember, signedOut } from "./members.ts";
 import { FROM_APP, signedIn } from "./people.ts";
@@ -15,6 +16,7 @@ test.describe("notes.delete", () => {
     const created = await createNote(page.request, gone);
     await page.goto("/notes");
     await expect(page.getByText(gone, { exact: true })).toBeVisible();
+    await expectAccessible(page);
 
     await page.getByRole("button", { name: `Delete “${gone}”` }).click();
     await expect(page.getByText(gone, { exact: true })).toHaveCount(0);

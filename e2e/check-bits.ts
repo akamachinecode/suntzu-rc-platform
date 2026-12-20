@@ -2,6 +2,8 @@
 // - each docs/bits/<id>.md has a row in the catalog (docs/bits/README.md);
 // - its "Test:" field names a test file that exists and mentions the bit's id,
 //   or says `manual: <reason>` (allowed, but reported);
+// - that test checks accessibility with `expectAccessible(page)` (e2e/a11y.ts), or says why it can't
+//   with a `// a11y: none — <reason>` comment (allowed for a bit with no screen, and reported);
 // - each `test.describe("<id>")` in e2e/ and each `@Bit("<id>")` in the code has a bit doc.
 // Run it alone with `pnpm check:bits`.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -38,8 +40,19 @@ for (const id of docs) {
     for (const file of files) {
       const full = path.join(root, file);
       if (!existsSync(full)) errors.push(`${doc}: test file ${file} doesn't exist.`);
-      else if (!readFileSync(full, "utf8").includes(id))
-        errors.push(`${file} doesn't mention "${id}" (use test.describe("${id}", …)).`);
+      else {
+        const source = readFileSync(full, "utf8");
+        if (!source.includes(id))
+          errors.push(`${file} doesn't mention "${id}" (use test.describe("${id}", …)).`);
+        if (!/\.e2e\.ts$/.test(file)) continue;
+        const noScreen = source.match(/^\/\/ a11y: none — (.+)$/m)?.[1];
+        if (noScreen) notes.push(`${id} has no accessibility check: ${noScreen}`);
+        else if (!source.includes("expectAccessible(")) {
+          errors.push(
+            `${file} doesn't check accessibility: call expectAccessible(page) after each screen and state (see docs/ACCESSIBILITY.md).`,
+          );
+        }
+      }
     }
   }
 }

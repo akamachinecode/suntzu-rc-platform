@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { addFlyIn, feedbackItem, openCrewConsole, type PlaywrightApi } from "./forms.ts";
@@ -34,14 +35,17 @@ test.describe("events.feedback", () => {
     await page.goto(`/events/${event.slug}`);
     const after = page.getByRole("region", { name: "That was it" });
     await expect(after.getByText("Were you there? Was this information right?")).toBeVisible();
+    await expectAccessible(page);
     const off = after.getByRole("button", { name: "Something was off" });
     await off.click();
     await expect(off).toHaveAttribute("aria-pressed", "true");
+    await expectAccessible(page);
     await after.getByLabel("What was off? (optional)").fill(note);
     await after.getByRole("button", { name: "Send" }).click();
     await expect(after.getByRole("status")).toHaveText(
       "Thanks. It helps the next person who looks this up.",
     );
+    await expectAccessible(page);
 
     // Anonymous: the crew sees the event, the answer and the note, nothing about who sent it.
     const saved = (await crewFeedback(playwright)).find((item) => item.note === note);
@@ -60,6 +64,7 @@ test.describe("events.feedback", () => {
       "href",
       `/events/${event.slug}`,
     );
+    await expectAccessible(crew);
     await crew.context().close();
   });
 
@@ -69,10 +74,12 @@ test.describe("events.feedback", () => {
     const after = page.getByRole("region", { name: "That was it" });
     await after.getByRole("button", { name: "Yes" }).click();
     await expect(after.getByLabel("Anything to add? (optional)")).toBeVisible();
+    await expectAccessible(page);
     await after.getByRole("button", { name: "Send" }).click();
     await expect(after.getByRole("status")).toHaveText(
       "Thanks. It helps the next person who looks this up.",
     );
+    await expectAccessible(page);
 
     const saved = (await crewFeedback(playwright)).filter((item) => item.event.slug === event.slug);
     expect(saved).toEqual([expect.objectContaining({ right: true, note: "" })]);
@@ -83,6 +90,7 @@ test.describe("events.feedback", () => {
     await page.goto(`/events/${event.slug}`);
     await expect(page.getByRole("heading", { level: 1, name: event.name })).toBeVisible();
     await expect(page.getByText("Was this information right?")).toHaveCount(0);
+    await expectAccessible(page);
   });
 
   test("only published events, and only a yes or no with a short note", async ({

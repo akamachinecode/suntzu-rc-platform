@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { newMember, profileOf, signedOut } from "./members.ts";
 import { FROM_APP, signedIn } from "./people.ts";
@@ -19,6 +20,7 @@ test.describe("account.update", () => {
     await page.getByRole("checkbox", { name: /^This weekend near you\./ }).check();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await expectAccessible(page);
 
     // Kept: after a reload the page greets them by name and shows what they chose.
     await page.reload();
@@ -79,6 +81,7 @@ test.describe("account.update", () => {
     // Each error is read with its field and the cursor goes there (spec 0010).
     await expect(name).toBeFocused();
     await expect(name).toHaveAccessibleDescription(/\S/);
+    await expectAccessible(page);
     expect((await profileOf(page.request)).name).toBe("");
   });
 

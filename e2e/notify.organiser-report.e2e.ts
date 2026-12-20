@@ -9,6 +9,7 @@ import { FROM_APP } from "./people.ts";
 // verified organiser their club's month: how many follow it and what's coming up, with how many
 // are going. Once per organiser, club and month; never to an organiser who stopped it.
 // Martin County Modelers and Sarasota R/C Squadron are reserved for these tests.
+// a11y: none — a scheduled job that sends emails; no screen
 test.describe("notify.organiser-report", () => {
   const MARTIN = { slug: "martin-county-modelers", name: "Martin County Modelers" };
   const SARASOTA = { slug: "sarasota-rc-squadron", name: "Sarasota R/C Squadron" };

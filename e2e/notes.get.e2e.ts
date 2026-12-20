@@ -5,6 +5,7 @@ import { unique } from "./data.ts";
 
 // docs/bits/notes.get.md: the API returns one note to its owner only. Nobody reads someone else's
 // note by changing the ID: it answers 404, not 403, so IDs can't be probed. No screen uses it yet.
+// a11y: none — API only; the notes page is checked by notes.list
 test.describe("notes.get", () => {
   test("the owner gets their note", async ({ playwright }) => {
     const owner = await newMember(playwright, "notes");

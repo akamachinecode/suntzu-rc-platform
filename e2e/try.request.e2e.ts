@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser, crewApi, unique, ZIP_CODES } from "./data.ts";
 import { API, CREW_INBOX } from "./env.ts";
 import { mailsWith, waitForMailWith, type PlaywrightApi } from "./forms.ts";
@@ -63,6 +64,7 @@ test.describe("try.request", () => {
         /No club near you has signed up for newcomers on SunTzu RC yet, so the crew got it/,
       ),
     ).toBeVisible();
+    await expectAccessible(page);
 
     const mail = await waitForMailWith(CREW_INBOX, person.email);
     expect(mail.subject).toBe(`A newcomer wants to try RC helicopters near ${FAR.zip}`);
@@ -79,6 +81,7 @@ test.describe("try.request", () => {
       `${person.name} · ${person.email} · ZIP ${FAR.zip} · Helicopters`,
     );
     await expect(waiting).toContainText(person.message);
+    await expectAccessible(crew);
     await waiting
       .getByRole("button", { name: new RegExp(`^Mark as sent\\W+${person.name}$`) })
       .click();
@@ -169,6 +172,7 @@ test.describe("try.request", () => {
     );
     await expect(page.getByLabel("ZIP code")).toHaveValue("90210");
     await expect(page.getByLabel("Your name")).toHaveValue(person.name);
+    await expectAccessible(page);
     expect((await openForCrew(playwright)).some((request) => request.email === person.email)).toBe(
       false,
     );
@@ -191,6 +195,7 @@ test.describe("try.request", () => {
     await expect(
       page.getByRole("checkbox", { name: /I agree that SunTzu RC passes my name and email/ }),
     ).toHaveAccessibleDescription(/We need your OK to pass your name and email to the club\./);
+    await expectAccessible(page);
 
     const valid = {
       name: person.name,

@@ -5,6 +5,7 @@ import { AN_EVENT, editEvent, pngSize, word } from "./public.ts";
 // docs/bits/events.share-image.md: a shared event page shows a 1200×630 pit pass drawn for the
 // event (name, dates, place, kind, discipline; cancelled ones say so); an unknown event gets a
 // generic pass.
+// a11y: none — no screen: link-preview tags and a PNG, fetched as a bot does
 test.describe("events.share-image", () => {
   // Link previews are made by the network's bot, which reads the page's <head> (browsers get the
   // same tags later in the page, streamed).

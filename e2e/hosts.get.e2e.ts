@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { API } from "./env.ts";
 import { AN_EVENT, structuredData, vevent, word } from "./public.ts";
@@ -45,6 +46,7 @@ test.describe("hosts.get", () => {
       "href",
       "/organise?club=rc-bush-pilots",
     );
+    await expectAccessible(page);
     expect(await structuredData(page, "SportsClub")).toMatchObject({
       name: "RC Bush Pilots",
       url: "https://rcbushpilots.com",
@@ -82,6 +84,7 @@ test.describe("hosts.get", () => {
     await page.goto("/clubs/rc-bush-pilots");
     await expect(page.getByRole("heading", { level: 1, name: "RC Bush Pilots" })).toBeVisible();
     await expect(page.getByRole("link", { name: event.name })).toHaveCount(0);
+    await expectAccessible(page);
   });
 
   test("an unknown club shows the 404 page and isn't indexed; the API answers 404", async ({
@@ -98,6 +101,7 @@ test.describe("hosts.get", () => {
       "content",
       /noindex/,
     );
+    await expectAccessible(page);
     expect((await request.get(`${API}/hosts/${slug}`)).status()).toBe(404);
   });
 });

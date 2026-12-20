@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
 import { addEvent, crewApi, inDays, runJob } from "./data.ts";
 import { linkIn, type Mail, waitForMail } from "./mail.ts";
@@ -50,6 +51,7 @@ test.describe("notify.unsubscribe", () => {
     await expect(visitor.getByRole("heading", { level: 1, name: "Fewer emails." })).toBeVisible();
     const stop = visitor.getByRole("button", { name: "Stop change alerts" });
     await expect(stop).toBeVisible();
+    await expectAccessible(visitor);
     // Opening the link (as mail scanners do) changes nothing.
     expect((await profileOf(page.request)).changeAlerts).toBe(true);
 
@@ -57,6 +59,7 @@ test.describe("notify.unsubscribe", () => {
     await expect(visitor.getByRole("status")).toHaveText(
       "Done. You won't get change alerts any more. Change your mind in My SunTzu RC.",
     );
+    await expectAccessible(visitor);
     expect((await profileOf(page.request)).changeAlerts).toBe(false);
     // Everything else stays as it was, and they see it in My SunTzu RC.
     await page.goto("/me");
@@ -120,6 +123,7 @@ test.describe("notify.unsubscribe", () => {
     await expect(
       page.getByRole("alert").filter({ hasText: "That link doesn't work any more." }),
     ).toHaveText("That link doesn't work any more. Change your emails in My SunTzu RC.");
+    await expectAccessible(page);
 
     // A link cut short in the email.
     await page.goto("/unsubscribe?token=e2eMadeUpEmailToken0123456789");
@@ -127,6 +131,7 @@ test.describe("notify.unsubscribe", () => {
       page.getByText("This link is incomplete. Change your emails in My SunTzu RC."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Stop / })).toHaveCount(0);
+    await expectAccessible(page);
 
     const anyone = await signedOut(playwright);
     for (const query of [

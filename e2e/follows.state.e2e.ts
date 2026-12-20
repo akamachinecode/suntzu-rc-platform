@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent } from "./data.ts";
 import { follow, go, newMember, signedOut } from "./members.ts";
@@ -24,10 +25,12 @@ test.describe("follows.state", () => {
     await expect(
       page.getByRole("button", { name: "Going", exact: true, pressed: true }),
     ).toBeEnabled();
+    await expectAccessible(page);
     await page.goto("/clubs/triple-creek-rc");
     await expect(
       page.getByRole("button", { name: "Following", exact: true, pressed: true }),
     ).toBeEnabled();
+    await expectAccessible(page);
 
     // Another member opening the same pages sees their own state: nothing yet.
     const other = await browser.newPage();
@@ -39,10 +42,12 @@ test.describe("follows.state", () => {
     await expect(
       other.getByRole("button", { name: "I'm going", exact: true, pressed: false }),
     ).toBeEnabled();
+    await expectAccessible(other);
     await other.goto("/clubs/triple-creek-rc");
     await expect(
       other.getByRole("button", { name: "Follow this club", pressed: false }),
     ).toBeEnabled();
+    await expectAccessible(other);
     await other.context().close();
   });
 
@@ -121,5 +126,6 @@ test.describe("follows.state", () => {
       "href",
       next,
     );
+    await expectAccessible(page);
   });
 });

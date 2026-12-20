@@ -19,6 +19,7 @@ The person may not be technical. Help them find the right way of working, in the
    | Understand how something works       | `/document` | The project (or a part of it) gets documented in plain language               |
    | Deliver finished work                | `/ship`     | A pull request with proof, ready for someone to review and approve            |
    | Continue someone else's work         | `/takeover` | Their work is brought up to date and finished, keeping their credit           |
+   | Get the latest Itaca stack | `/upgrade` | The project gets the stack's improvements and keeps its own changes, in one pull request for Itaca engineering |
 
 3. Set expectations:
    - You propose and they decide. Nothing reaches production without a pull request that a person approves.

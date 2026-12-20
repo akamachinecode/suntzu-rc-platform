@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { addEvent, inDays } from "./data.ts";
 import { follow, followingOf, go, newMember, signedOut } from "./members.ts";
@@ -44,6 +45,7 @@ test.describe("follows.list", () => {
       await expect(row).toContainText(kind);
       await expect(row.getByRole("button", { name: `Stop following ${name}` })).toBeVisible();
     }
+    await expectAccessible(page);
 
     expect(await followingOf(page.request)).toMatchObject({
       events: expect.arrayContaining([
@@ -84,6 +86,7 @@ test.describe("follows.list", () => {
       page.getByText("Nothing yet. Look for the bell on events, clubs and fields."),
     ).toBeVisible();
     await expect(page.getByText(event.name)).toHaveCount(0);
+    await expectAccessible(page);
     expect(await followingOf(page.request)).toEqual({
       events: [],
       going: [],

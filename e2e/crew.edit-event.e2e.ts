@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { crewApi, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import { addOpenDay, expectStatus, newMember, publicEvent } from "./organisers.ts";
@@ -38,6 +39,7 @@ test.describe("crew.edit-event", () => {
       "href",
       "https://example.com/edit-results",
     );
+    await expectAccessible(page);
   });
 
   test("a last day before the first is dropped, and wrong fields are refused", async ({

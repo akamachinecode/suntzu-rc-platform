@@ -77,7 +77,7 @@ When a feature needs one of these, use the Itaca standard instead of alternative
 | File uploads          | Amazon S3 with presigned URLs                                                  |
 | Tables / charts       | shadcn/ui Data Table (TanStack Table) / shadcn/ui Charts                       |
 | Dates                 | date-fns                                                                       |
-| Tests                 | Vitest (unit) + Playwright (end-to-end)                                        |
+| Tests                 | Vitest (unit) + Playwright (end-to-end) + axe (accessibility, `e2e/a11y.ts`)   |
 
 ## When to stop (this app)
 

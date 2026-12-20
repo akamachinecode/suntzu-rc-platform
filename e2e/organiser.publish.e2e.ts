@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { becomeOrganiser, inDays, unique } from "./data.ts";
 import { API } from "./env.ts";
 import {
@@ -49,6 +50,7 @@ test.describe("organiser.publish", () => {
     await form.getByLabel("One line about it").fill("Come and fly with the club.");
     await form.getByRole("button", { name: "Publish event" }).click();
     await expect(form.getByRole("status")).toContainText("Published.");
+    await expectAccessible(page);
 
     // In the club's own list, with nobody going yet.
     const row = page
@@ -110,6 +112,7 @@ test.describe("organiser.publish", () => {
 
     await row.getByRole("button", { name: /^Cancel it\s?:/ }).click();
     await expect(row.getByRole("button", { name: /^Not cancelled after all\s?:/ })).toBeVisible();
+    await expectAccessible(page);
 
     await page.goto(`/events/${slug}`);
     await expect(page.getByText("Beginners welcome", { exact: true })).toBeVisible();
@@ -227,6 +230,7 @@ test.describe("organiser.publish", () => {
       `/organise?club=${CLUB}`,
     );
     await expect(page.getByRole("region", { name: "Publish an event" })).toHaveCount(0);
+    await expectAccessible(page);
 
     const visitor = await playwright.request.newContext();
     await expectStatus(

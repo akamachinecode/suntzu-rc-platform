@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 
 // docs/bits/airspace.check.md: "Can I fly here?" checks a point (your location, a tap on the map or
@@ -21,6 +22,7 @@ test.describe("airspace.check", () => {
       await expect(page.getByRole("heading", { level: 1, name: "Can I fly here?" })).toBeVisible();
       const result = page.getByRole("region", { name: "Result" });
       await expect(result).toContainText("Pick a point on the map, or use your location.");
+      await expectAccessible(page);
 
       await page.getByRole("button", { name: "Check where I am" }).click();
       await expect(
@@ -40,6 +42,7 @@ test.describe("airspace.check", () => {
         "href",
         "https://www.faa.gov/uas/getting_started/b4ufly",
       );
+      await expectAccessible(page);
     });
 
     test("outside Florida: a plain message", async ({ page, context }) => {

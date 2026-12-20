@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./a11y.ts";
 import { API } from "./env.ts";
 import { createNote, newMember, signedOut } from "./members.ts";
 import { FROM_APP, signedIn } from "./people.ts";
@@ -22,6 +23,7 @@ test.describe("notes.create", () => {
     // It's really saved: it's there after a reload.
     await page.reload();
     await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expectAccessible(page);
   });
 
   test("a note without a title is refused with a message, keeping what was typed", async ({
@@ -38,6 +40,7 @@ test.describe("notes.create", () => {
     await expect(page.getByLabel("Title")).toHaveAccessibleDescription(/Give the note a title/);
     await expect(page.getByLabel("Note")).toHaveValue("A body without a title.");
     await expect(page.getByText("No notes yet.")).toBeVisible();
+    await expectAccessible(page);
     expect(await (await page.request.get(`${API}/notes`)).json()).toEqual([]);
   });
 

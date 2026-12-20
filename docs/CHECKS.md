@@ -53,6 +53,13 @@ How to use and keep it:
 - **Why:** making a check pass by weakening it hides the bug it found.
 - **Added:** 2026-11-18
 
+### C-07 · New or changed screen
+
+- **Trigger:** a new or changed page, form, dialog, menu or component that people see.
+- **Check:** its bit's test calls `expectAccessible(page)` after each state (empty, with errors, open, done); you used it with the keyboard only (Tab order, visible focus, Escape closes); colours come from the theme; a new public page is in the sitemap, so `e2e/accessibility.e2e.ts` checks it. A new kind of screen gets the review by a person in `docs/ACCESSIBILITY.md`.
+- **Why:** golden rule 8 and WCAG 2.2 AA. Automatic checks find about a third of accessibility problems, and only on the states a test reaches.
+- **Added:** 2026-11-19
+
 ## This platform
 
 ### C-10 · New or changed API route
