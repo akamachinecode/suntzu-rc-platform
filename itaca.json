@@ -12,6 +12,6 @@
   "exampleOf": "create-itaca@0.16.0 (app-platform stack, terraform deploy)",
   "pipeline": {
     "blocking": ["chromium"],
-    "compose": true
+    "compose": false
   }
 }
