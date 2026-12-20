@@ -1,6 +1,6 @@
 # 0009 — One operations dashboard in Grafana Cloud
 
-- **Status:** Approved 2026-11-17
+- **Status:** Approved 2026-11-17 · Done 2026-11-17 (pull request #36)
 - **Requested by:** the owner (Alejandro), 2026-11-16
 - **Approved by:** the owner, 2026-11-17
 

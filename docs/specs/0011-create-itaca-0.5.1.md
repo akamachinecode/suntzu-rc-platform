@@ -1,6 +1,6 @@
 # 0011 — The Itaca standard `create-itaca@0.5.1`: the `app-platform` stack, a test per bit, verified changes
 
-- **Status:** Approved 2026-11-18
+- **Status:** Approved 2026-11-18 · Done 2026-11-18 (pull requests #49, #50, #51); followed by create-itaca 0.16.0 (#61, 2026-12-21)
 - **Requested by:** the owner (Alejandro), 2026-11-18: "update the stack and migrate the whole site to it, on your own, without me"
 - **Approved by:** the owner, 2026-11-18 (the request itself: no decisions to be asked back; the agent acts as Itaca engineering until the first version is done)
 
