@@ -70,7 +70,12 @@ export function EventsExplorer({
   const [discipline, setDiscipline] = useState<Discipline | "all">(initial.discipline ?? "all");
   const [kind, setKind] = useState<EventKind | "all">(initial.kind ?? "all");
   const [weekend, setWeekend] = useState(initial.weekend ?? false);
-  const [beginners, setBeginners] = useState(initial.beginners ?? false);
+  // Beginners welcome is only offered once an event in the list is marked so (by the crew or its
+  // organiser): until then the filter could only answer "nothing", so it isn't shown, and a link with
+  // ?beginners=1 shows every event.
+  const welcoming = events.some((event) => event.beginnerFriendly);
+  const [wantsBeginners, setBeginners] = useState(initial.beginners ?? false);
+  const beginners = welcoming && wantsBeginners;
   const [sanction, setSanction] = useState<string>("all");
   const [query, setQuery] = useState(initial.q ?? "");
   const [view, setView] = useState<"list" | "map" | "month">("list");
@@ -259,9 +264,11 @@ export function EventsExplorer({
             <Chip pressed={weekend} onClick={() => setWeekend((value) => !value)}>
               This weekend
             </Chip>
-            <Chip pressed={beginners} onClick={() => setBeginners((value) => !value)}>
-              Beginners welcome
-            </Chip>
+            {welcoming && (
+              <Chip pressed={beginners} onClick={() => setBeginners((value) => !value)}>
+                Beginners welcome
+              </Chip>
+            )}
             {sanctionSelect()}
           </div>
         </div>
@@ -272,13 +279,15 @@ export function EventsExplorer({
             results={`Show ${shown.length} ${shown.length === 1 ? "event" : "events"}`}
             onClear={clear}
           >
-            <FilterGroup label="When and who">
+            <FilterGroup label={welcoming ? "When and who" : "When"}>
               <Chip pressed={weekend} onClick={() => setWeekend((value) => !value)}>
                 This weekend
               </Chip>
-              <Chip pressed={beginners} onClick={() => setBeginners((value) => !value)}>
-                Beginners welcome
-              </Chip>
+              {welcoming && (
+                <Chip pressed={beginners} onClick={() => setBeginners((value) => !value)}>
+                  Beginners welcome
+                </Chip>
+              )}
             </FilterGroup>
             <FilterGroup label="Discipline">{disciplineChips}</FilterGroup>
             <FilterGroup label="Kind of event">{kindChips}</FilterGroup>

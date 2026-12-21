@@ -53,14 +53,7 @@ export default function TryPage() {
               <Link href="/guides" className="font-semibold underline underline-offset-4">
                 guides
               </Link>
-              , or look for events marked{" "}
-              <Link
-                href="/events?beginners=1"
-                className="font-semibold underline underline-offset-4"
-              >
-                beginners welcome
-              </Link>
-              .
+              , or tell us where you are and a club or track that welcomes beginners gets in touch.
             </p>
           </div>
           <div className="rounded-xl border-2 border-foreground bg-panel p-6 text-foreground shadow-hard sm:p-8">
