@@ -19,15 +19,6 @@
     "chromium › account.update › a name that's too long is pointed out next to the field, keeping what was typed › /me": {
       "color-contrast": 1
     },
-    "chromium › docs.publish › a link between documents leads to the other document's page › /bits/": {
-      "region": 4
-    },
-    "chromium › docs.publish › a link to something that isn't a document goes to the file on GitHub › /architecture/from-code-to-production/": {
-      "region": 8
-    },
-    "chromium › docs.publish › the home page is docs/README.md, with the portal's sections › /": {
-      "region": 3
-    },
     "chromium › follows.list › another member never sees this member's list › /me": {
       "color-contrast": 1
     },
