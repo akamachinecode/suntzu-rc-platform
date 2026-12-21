@@ -35,7 +35,7 @@ li a{display:grid;gap:2px;padding:12px 14px;border-bottom:1px solid #00000022;te
 footer{padding:10px 14px;font-size:.75rem}.empty{padding:14px}
 </style></head><body>
 <header><h1>${escape(host.name)}: upcoming</h1><a href="${page(`/clubs/${encodeURIComponent(host.slug)}`)}" target="_blank" rel="noopener" style="font-size:.8125rem;font-weight:700">Follow on SunTzu RC</a></header>
-${items.length ? `<ul>${items.join("")}</ul>` : `<p class="empty">No upcoming events yet.</p>`}
+<main>${items.length ? `<ul>${items.join("")}</ul>` : `<p class="empty">No upcoming events yet.</p>`}</main>
 <footer>Calendar by <a href="${page("/")}" target="_blank" rel="noopener">SunTzu RC</a>, free for RC clubs in Florida.</footer>
 </body></html>`;
   return new Response(html, {

@@ -214,13 +214,11 @@ export function DecalSheet({ decals }: { decals: Decal[] }) {
       {/* The big decal: vinyl letters with a white die-cut edge */}
       <h2
         id="crew-title"
-        className="relative z-10 text-center font-wide text-5xl leading-[0.95] font-black text-balance text-foreground [-webkit-text-stroke:10px_var(--panel)] [paint-order:stroke_fill] sm:text-6xl lg:absolute lg:inset-x-0 lg:top-1/2 lg:-translate-y-1/2 lg:text-7xl"
+        className="relative z-10 text-center font-wide text-5xl leading-[0.95] font-black text-balance text-foreground decal-outline-panel sm:text-6xl lg:absolute lg:inset-x-0 lg:top-1/2 lg:-translate-y-1/2 lg:text-7xl"
       >
         Three of us.
         <br />
-        <span className="text-primary [-webkit-text-stroke:10px_var(--foreground)]">
-          One very loud hobby.
-        </span>
+        <span className="text-primary decal-outline-ink">One very loud hobby.</span>
       </h2>
 
       <div className="mt-10 grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 lg:mt-0 lg:block">

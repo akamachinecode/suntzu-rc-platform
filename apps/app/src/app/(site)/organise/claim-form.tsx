@@ -83,7 +83,7 @@ export function ClaimForm({ hosts, preselected }: { hosts: Host[]; preselected?:
               value={value}
               checked={method === value}
               onChange={() => setMethod(value)}
-              className="mt-1 size-4 accent-foreground"
+              className="mt-1 size-4 shrink-0 accent-foreground"
             />
             <span>
               <strong>{title}.</strong> {detail}

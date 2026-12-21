@@ -3,6 +3,7 @@ import { expectAccessible } from "./a11y.ts";
 import { addEvent, inDays } from "./data.ts";
 import { API, APP } from "./env.ts";
 import { AN_EVENT, floridaDate, weekendDay, word } from "./public.ts";
+import { WIDE } from "./screens.ts";
 
 // docs/bits/events.list.md: /events lists published events from today on; the search field and
 // the filters (discipline, kind, this weekend, beginners welcome, near me) work in the browser.
@@ -48,6 +49,8 @@ test.describe("events.list", () => {
     page,
     playwright,
   }) => {
+    // The wide layout: its filters sit on the page (a phone has them behind "Filters").
+    await page.setViewportSize(WIDE);
     const find = word();
     const plane = await addEvent(playwright, {
       ...AN_EVENT,
@@ -110,6 +113,8 @@ test.describe("events.list", () => {
     page,
     playwright,
   }) => {
+    // The wide layout: its filters sit on the page (a phone has them behind "Filters").
+    await page.setViewportSize(WIDE);
     const find = word();
     const weekend = await addEvent(playwright, {
       ...AN_EVENT,

@@ -161,7 +161,9 @@ export default async function ClubDashboard({ params }: PageProps<"/organise/[ho
         <p className="mt-2 max-w-[60ch] text-pretty">
           Paste this where you want your upcoming events to show. It updates itself.
         </p>
-        <pre className="mt-4 overflow-x-auto rounded-xl border-2 border-foreground bg-panel p-4 text-sm whitespace-pre-wrap shadow-hard-sm">
+        {/* Long addresses wrap anywhere, so the block never scrolls sideways on a phone: a region that
+            scrolls needs the keyboard to reach it, and this one has nothing to click. */}
+        <pre className="mt-4 rounded-xl border-2 border-foreground bg-panel p-4 text-sm break-all whitespace-pre-wrap shadow-hard-sm">
           <code>{widget}</code>
         </pre>
         <p className="mt-3 text-sm">

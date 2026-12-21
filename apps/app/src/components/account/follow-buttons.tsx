@@ -24,7 +24,12 @@ export function FollowButtons({
 
   useEffect(() => {
     let live = true;
-    viewerState({ target, id }).then((value) => live && setState(value));
+    // A lost connection, or the visitor leaving the page before it answers, rejects the call: the
+    // buttons stay as they were, and no error is left uncaught (Firefox and Safari report it). An
+    // error in the action itself is already recorded on the server (src/instrumentation.ts).
+    viewerState({ target, id })
+      .then((value) => live && setState(value))
+      .catch(() => {});
     return () => {
       live = false;
     };

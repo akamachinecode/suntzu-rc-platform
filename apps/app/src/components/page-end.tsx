@@ -29,13 +29,20 @@ export function PageEnd() {
       frame ||= requestAnimationFrame(update);
     };
 
-    // The page grows as it loads (images, a list of events), so measure it whenever it does.
-    const resize = new ResizeObserver(measure);
+    // The page grows as it loads (images, a list of events), so measure it whenever it does, on the next
+    // frame: the attribute it sets restyles the page, and doing that inside the observer's own callback
+    // makes Safari report "ResizeObserver loop completed with undelivered notifications" as an error.
+    let measuring = 0;
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(measuring);
+      measuring = requestAnimationFrame(measure);
+    });
     resize.observe(document.body);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(measuring);
       resize.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", onScroll);

@@ -107,7 +107,7 @@ export function CorrectionForm({ slug }: { slug: string }) {
           type="checkbox"
           name="cancelled"
           defaultChecked={form.value("cancelled") === "on"}
-          className="size-4 accent-foreground"
+          className="size-4 shrink-0 accent-foreground"
         />
         It&apos;s been cancelled
       </label>

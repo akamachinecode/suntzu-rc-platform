@@ -64,7 +64,7 @@ export function ClubForm({ data }: { data: OrganiserHost }) {
               name="disciplines"
               value={value}
               defaultChecked={disciplines.includes(value)}
-              className="size-4 accent-foreground"
+              className="size-4 shrink-0 accent-foreground"
             />
             {label}
           </label>
@@ -75,7 +75,7 @@ export function ClubForm({ data }: { data: OrganiserHost }) {
           type="checkbox"
           name="acceptsNewcomers"
           defaultChecked={typed ? typed.acceptsNewcomers === "on" : data.host.acceptsNewcomers}
-          className="mt-1 size-4 accent-foreground"
+          className="mt-1 size-4 shrink-0 accent-foreground"
         />
         <span>
           <strong>We welcome newcomers.</strong> People who ask to try RC near you on SunTzu RC are

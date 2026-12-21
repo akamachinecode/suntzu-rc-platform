@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
 import { API, APP } from "./env.ts";
+import { WIDE } from "./screens.ts";
 
 // docs/bits/places.list.md: /places lists every field and track, with a search (name, town,
 // county, club), kind and FRIA filters and "near me", worked out in the browser. The seeded
@@ -15,6 +16,8 @@ test.describe("places.list", () => {
     page,
     request,
   }) => {
+    // The wide layout: the count sits under the map (a phone shows the list or the map).
+    await page.setViewportSize(WIDE);
     const places = (await (await request.get(`${API}/places`)).json()) as unknown[];
     expect(places.length).toBeGreaterThan(0);
 
@@ -44,6 +47,8 @@ test.describe("places.list", () => {
   });
 
   test("the kind and FRIA filters narrow the list", async ({ page }) => {
+    // The wide layout: its filters sit on the page (a phone has them behind "Filters").
+    await page.setViewportSize(WIDE);
     await page.goto("/places");
     const kinds = page.getByRole("group", { name: "Kind of place" });
 

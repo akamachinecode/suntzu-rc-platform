@@ -218,7 +218,7 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
             </li>
           ))}
         </ul>
-        <h1 className="mt-4 max-w-4xl font-wide text-display leading-[0.92] font-black tracking-tight text-balance">
+        <h1 className="mt-4 max-w-4xl font-wide text-display leading-[0.92] font-black tracking-tight text-balance break-words">
           {event.name}
         </h1>
         <p

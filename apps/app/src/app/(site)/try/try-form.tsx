@@ -92,7 +92,7 @@ export function TryForm() {
                 name="discipline"
                 value={value}
                 defaultChecked={(form.value("discipline") ?? "air") === value}
-                className="size-4 accent-foreground"
+                className="size-4 shrink-0 accent-foreground"
               />
               {label}
             </label>
@@ -122,7 +122,7 @@ export function TryForm() {
             name="consent"
             required
             defaultChecked={form.value("consent") === "on"}
-            className="mt-1 size-4 accent-foreground"
+            className="mt-1 size-4 shrink-0 accent-foreground"
             {...form.aria("consent", { id: "try-consent" })}
           />
           <span>
