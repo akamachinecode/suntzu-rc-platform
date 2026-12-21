@@ -4,45 +4,9 @@
     "chromium › accessibility › every public page passes the accessibility checks › /": {
       "color-contrast": 1
     },
-    "chromium › account.delete › a member deletes their account: the session is gone and signing in again starts fresh › /me": {
-      "color-contrast": 1
-    },
-    "chromium › account.get › a new member opens My SunTzu RC and sees their own, empty page › /me": {
-      "color-contrast": 1
-    },
-    "chromium › account.get › the crew sees the way to the crew console › /me": {
-      "color-contrast": 1
-    },
-    "chromium › account.update › a member saves their settings and finds them kept › /me": {
-      "color-contrast": 1
-    },
-    "chromium › account.update › a name that's too long is pointed out next to the field, keeping what was typed › /me": {
-      "color-contrast": 1
-    },
-    "chromium › follows.list › another member never sees this member's list › /me": {
-      "color-contrast": 1
-    },
-    "chromium › follows.list › My SunTzu RC lists everything the member follows and where they're going › /me": {
-      "color-contrast": 1
-    },
-    "chromium › follows.toggle › a member follows a club and a field from their pages, and stops again › /me": {
-      "color-contrast": 1
-    },
-    "chromium › follows.toggle › a member follows a club and a field from their pages, and stops again › /me #2": {
-      "color-contrast": 1
-    },
-    "chromium › follows.toggle › a member follows an event from its page and stops from My SunTzu RC › /me": {
-      "color-contrast": 1
-    },
-    "chromium › me.calendar › a member's calendar app reads what they follow from the link on My SunTzu RC › /me": {
-      "color-contrast": 1
-    },
     "chromium › organiser.widget › a club's website frames the widget and it lists the club's upcoming events, escaped › /embed/clubs/imperial-rc-club": {
       "landmark-one-main": 1,
       "region": 1
-    },
-    "chromium › rsvp.toggle › a member says they're going from the event page, and changes their mind › /me": {
-      "color-contrast": 1
     },
     "chromium › search.query › nothing found: the box and the page offer shortcuts, and Enter opens the results page › /": {
       "color-contrast": 1
