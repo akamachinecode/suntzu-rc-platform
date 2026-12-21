@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 import { expectAccessible } from "./a11y.ts";
+import { WIDE } from "./screens.ts";
 
 // docs/bits/docs.publish.md: the docs portal is the repository's own documents, built into a static
 // site (apps/docs/out) that .github/workflows/docs.yml uploads to GitHub Pages as it is. The
@@ -60,6 +61,8 @@ test.describe("docs.publish", () => {
   test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
   test("the home page is docs/README.md, with the portal's sections", async ({ page }) => {
+    // The wide layout: the sections are in the sidebar (a phone has them behind the menu).
+    await page.setViewportSize(WIDE);
     await page.goto(`${portal}/`);
     await expect(page).toHaveTitle(/SunTzu RC docs/);
     await expect(

@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.ts";
+import { expectAccessible } from "./a11y.ts";
 import { API, APP, CREW_INBOX } from "./env.ts";
 import { crewApi, unique } from "./data.ts";
 import { crewMessages, mailsWith, waitForMailWith } from "./forms.ts";
@@ -7,7 +8,6 @@ import { FROM_APP, newEmail } from "./people.ts";
 // docs/bits/messages.create.md: anyone can write to the crew (POST /messages, behind the contact
 // form and "Show us your build"). The message waits in the crew's inbox and is emailed to
 // CREW_INBOX; what doesn't pass the rules is refused and goes nowhere.
-// a11y: none — API only; the forms that use it are checked by contact.send and community.share-build
 test.describe("messages.create", () => {
   const valid = () => ({
     kind: "contact",
@@ -15,6 +15,31 @@ test.describe("messages.create", () => {
     name: unique("Writer"),
     email: newEmail("writer"),
     body: unique("Do I need to register a 250 g plane with the FAA?"),
+  });
+
+  test("from its first screen, /contact: the form sends a message that waits in the crew's inbox", async ({
+    page,
+    playwright,
+  }) => {
+    const body = unique("Which field near Tampa takes newcomers on Sundays?");
+    await page.goto("/contact");
+    await expectAccessible(page);
+    await page.getByLabel("Name", { exact: true }).fill(unique("Writer"));
+    await page.getByLabel("Email", { exact: true }).fill(newEmail("writer"));
+    await page.getByLabel("What can we help with?").selectOption({ label: "Lessons" });
+    await page.getByLabel("Tell us a bit about you").fill(body);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Got it. One of us will reply within a couple of days.",
+    );
+    await expectAccessible(page);
+
+    const crew = await crewApi(playwright);
+    expect((await crewMessages(crew)).find((item) => item.body === body)).toMatchObject({
+      kind: "contact",
+      handled: false,
+    });
+    await crew.dispose();
   });
 
   test("a visitor's message reaches the crew's inbox and CREW_INBOX, without signing in", async ({

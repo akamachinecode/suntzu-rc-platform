@@ -14,6 +14,9 @@ test.describe("privacy", () => {
   }) => {
     const pages = await publicPages(request);
     expect(pages.length, "pages in the sitemap").toBeGreaterThan(0);
+    // SunTzu RC (docs/DECISIONS.md, 2026-12-21): the sitemap grows with every event the other tests
+    // add, so this walk gets 3 seconds per page rather than one fixed limit for the whole test.
+    test.setTimeout(Math.max(test.info().timeout, pages.length * 3_000));
     const own = new URL(baseURL ?? "http://localhost").host;
     for (const path of pages) {
       await test.step(path, async () => {

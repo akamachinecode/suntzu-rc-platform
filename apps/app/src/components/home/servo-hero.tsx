@@ -52,10 +52,20 @@ export function ServoHero() {
       );
       if (track.current) track.current.style.marginBottom = `${bottom - box.clientHeight}px`;
     };
-    const observer = new ResizeObserver(fit);
+    // On the next frame: changing the layout inside the observer's own callback makes Safari report
+    // "ResizeObserver loop completed with undelivered notifications" as an error.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     observer.observe(box);
     for (const child of box.children) observer.observe(child);
-    return () => observer.disconnect();
+    fit();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
   const pulseText = useTransform(pulse, (p) => Math.round(p).toString());
   const angleText = useTransform(angle, (a) => `${a > 0.5 ? "+" : ""}${Math.round(a)}°`);

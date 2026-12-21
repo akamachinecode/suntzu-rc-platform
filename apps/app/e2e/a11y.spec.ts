@@ -35,18 +35,9 @@ const STATIC_PAGES = [
  * Findings checked by a person and accepted, each with its reason. Keep this list short: fix the
  * page instead whenever the finding is real.
  */
-const ACCEPTED: { rule: string; within: string; why: string }[] = [
-  {
-    rule: "color-contrast",
-    within: "#crew-title",
-    why: "The home's decal letters are black (#000) on #d6d6d0, about 14:1. axe reads the white die-cut outline (-webkit-text-stroke) as the text colour.",
-  },
-  {
-    rule: "target-size",
-    within: ".maplibregl-map",
-    why: "Map pins sit where the place is (WCAG 2.5.8's 'essential' exception), each has a 44 px tap area drawn by ::before that axe doesn't measure, and every pin is also in the list beside the map.",
-  },
-];
+// Empty since 2026-12-21: the decal letters' outline became text shadows axe measures, and the map
+// pins left the tab order (docs/DECISIONS.md).
+const ACCEPTED: { rule: string; within: string; why: string }[] = [];
 
 /** The first slug the API lists, so the check follows whatever data the database holds. */
 async function firstSlug(path: string): Promise<string | undefined> {

@@ -1,7 +1,6 @@
 {
   "about": "Bits that had no end-to-end test with an accessibility check, and API routes that named no bit, before `pnpm check:bits` asked for them. Fix them and run `pnpm baseline:prune`; never add to this file by hand. See docs/bits/README.md, \"Known problems\".",
   "bits": {
-    "auth.google": "manual",
-    "messages.create": "no-a11y-check"
+    "auth.google": "manual"
   }
 }

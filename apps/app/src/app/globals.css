@@ -57,6 +57,85 @@ html[data-end] {
 }
 
 /*
+ * The home page's decal letters (components/home/decal-sheet.tsx): a die-cut outline around each glyph,
+ * drawn with text shadows in 16 directions at 5 px and 2.5 px. It looks like the 10 px
+ * `-webkit-text-stroke` it replaced, but axe reads a stroke as the text's own colour (a white outline
+ * measured against the grey sheet, 1.4:1) and a shadow as what's behind the letters, so it measures
+ * the letters against their outline, as people see them.
+ */
+@utility decal-outline-panel {
+  text-shadow:
+    5px 0 0 var(--panel),
+    4.6px 1.9px 0 var(--panel),
+    3.5px 3.5px 0 var(--panel),
+    1.9px 4.6px 0 var(--panel),
+    0 5px 0 var(--panel),
+    -1.9px 4.6px 0 var(--panel),
+    -3.5px 3.5px 0 var(--panel),
+    -4.6px 1.9px 0 var(--panel),
+    -5px 0 0 var(--panel),
+    -4.6px -1.9px 0 var(--panel),
+    -3.5px -3.5px 0 var(--panel),
+    -1.9px -4.6px 0 var(--panel),
+    0 -5px 0 var(--panel),
+    1.9px -4.6px 0 var(--panel),
+    3.5px -3.5px 0 var(--panel),
+    4.6px -1.9px 0 var(--panel),
+    2.5px 0 0 var(--panel),
+    2.3px 1px 0 var(--panel),
+    1.8px 1.8px 0 var(--panel),
+    1px 2.3px 0 var(--panel),
+    0 2.5px 0 var(--panel),
+    -1px 2.3px 0 var(--panel),
+    -1.8px 1.8px 0 var(--panel),
+    -2.3px 1px 0 var(--panel),
+    -2.5px 0 0 var(--panel),
+    -2.3px -1px 0 var(--panel),
+    -1.8px -1.8px 0 var(--panel),
+    -1px -2.3px 0 var(--panel),
+    0 -2.5px 0 var(--panel),
+    1px -2.3px 0 var(--panel),
+    1.8px -1.8px 0 var(--panel),
+    2.3px -1px 0 var(--panel);
+}
+
+@utility decal-outline-ink {
+  text-shadow:
+    5px 0 0 var(--foreground),
+    4.6px 1.9px 0 var(--foreground),
+    3.5px 3.5px 0 var(--foreground),
+    1.9px 4.6px 0 var(--foreground),
+    0 5px 0 var(--foreground),
+    -1.9px 4.6px 0 var(--foreground),
+    -3.5px 3.5px 0 var(--foreground),
+    -4.6px 1.9px 0 var(--foreground),
+    -5px 0 0 var(--foreground),
+    -4.6px -1.9px 0 var(--foreground),
+    -3.5px -3.5px 0 var(--foreground),
+    -1.9px -4.6px 0 var(--foreground),
+    0 -5px 0 var(--foreground),
+    1.9px -4.6px 0 var(--foreground),
+    3.5px -3.5px 0 var(--foreground),
+    4.6px -1.9px 0 var(--foreground),
+    2.5px 0 0 var(--foreground),
+    2.3px 1px 0 var(--foreground),
+    1.8px 1.8px 0 var(--foreground),
+    1px 2.3px 0 var(--foreground),
+    0 2.5px 0 var(--foreground),
+    -1px 2.3px 0 var(--foreground),
+    -1.8px 1.8px 0 var(--foreground),
+    -2.3px 1px 0 var(--foreground),
+    -2.5px 0 0 var(--foreground),
+    -2.3px -1px 0 var(--foreground),
+    -1.8px -1.8px 0 var(--foreground),
+    -1px -2.3px 0 var(--foreground),
+    0 -2.5px 0 var(--foreground),
+    1px -2.3px 0 var(--foreground),
+    1.8px -1.8px 0 var(--foreground),
+    2.3px -1px 0 var(--foreground);
+}
+
+/*
  * On an iPhone, Safari draws a date field with a width of its own that ignores the column it sits
  * in, so a form grew wider than the screen and the page zoomed out. Without Safari's own look it
  * fits like any other field (and still opens the date picker). iOS only: Chrome keeps its icon.

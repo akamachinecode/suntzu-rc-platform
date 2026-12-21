@@ -78,7 +78,7 @@ export function AddEventForm({
                 name="discipline"
                 value={value}
                 defaultChecked={discipline === value}
-                className="size-4 accent-foreground"
+                className="size-4 shrink-0 accent-foreground"
               />
               {label}
             </label>
@@ -181,7 +181,7 @@ export function AddEventForm({
           type="checkbox"
           name="beginnerFriendly"
           defaultChecked={form.value("beginnerFriendly") === "on"}
-          className="size-4 accent-foreground"
+          className="size-4 shrink-0 accent-foreground"
         />
         Welcomes beginners (trainers, buddy boxes, someone to help)
       </label>

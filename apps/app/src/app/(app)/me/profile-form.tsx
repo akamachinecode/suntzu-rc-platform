@@ -75,7 +75,7 @@ export function ProfileForm({ profile }: { profile: MemberProfile }) {
                 name="radiusMiles"
                 value={miles}
                 defaultChecked={radius === String(miles)}
-                className="size-4 accent-foreground"
+                className="size-4 shrink-0 accent-foreground"
               />
               Up to {miles} miles
             </label>
@@ -95,7 +95,7 @@ export function ProfileForm({ profile }: { profile: MemberProfile }) {
                 name="disciplines"
                 value={value}
                 defaultChecked={(disciplines as string[]).includes(value)}
-                className="size-4 accent-foreground"
+                className="size-4 shrink-0 accent-foreground"
               />
               {label}
             </label>
@@ -109,7 +109,7 @@ export function ProfileForm({ profile }: { profile: MemberProfile }) {
             type="checkbox"
             name="changeAlerts"
             defaultChecked={changeAlerts}
-            className="mt-1 size-4 accent-foreground"
+            className="mt-1 size-4 shrink-0 accent-foreground"
           />
           <span>
             <strong>Change alerts.</strong> One email when an event you follow or go to moves or is
@@ -121,7 +121,7 @@ export function ProfileForm({ profile }: { profile: MemberProfile }) {
             type="checkbox"
             name="weeklyDigest"
             defaultChecked={weeklyDigest}
-            className="mt-1 size-4 accent-foreground"
+            className="mt-1 size-4 shrink-0 accent-foreground"
           />
           <span>
             <strong>This weekend near you.</strong> Every Thursday, what&apos;s on within your

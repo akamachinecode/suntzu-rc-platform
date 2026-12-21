@@ -69,7 +69,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[slug]">) {
             <ShieldCheck aria-hidden className="size-4" /> Verified: its organisers publish here
           </p>
         ) : null}
-        <h1 className="mt-4 max-w-4xl font-wide text-display leading-[0.92] font-black tracking-tight text-balance">
+        <h1 className="mt-4 max-w-4xl font-wide text-display leading-[0.92] font-black tracking-tight text-balance break-words">
           {host.name}
         </h1>
         {host.summary ? (

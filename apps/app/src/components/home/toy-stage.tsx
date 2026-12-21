@@ -184,11 +184,17 @@ export function ToyStage({
       visible = entries.at(-1)?.isIntersecting ?? false;
       run();
     });
-    // Resizing clears the canvas, so draw the current moment again straight away.
+    // Resizing clears the canvas, so draw the current moment again, on the next frame: changing the
+    // canvas inside the observer's own callback makes Safari report "ResizeObserver loop completed with
+    // undelivered notifications" as an error.
+    let resizing = 0;
     const resize = new ResizeObserver(() => {
-      if (!controls) return;
-      controls.resize();
-      controls.draw(still.matches ? controls.still : clock);
+      cancelAnimationFrame(resizing);
+      resizing = requestAnimationFrame(() => {
+        if (!controls) return;
+        controls.resize();
+        controls.draw(still.matches ? controls.still : clock);
+      });
     });
     near.observe(element);
     onScreen.observe(element);
@@ -198,6 +204,7 @@ export function ToyStage({
     return () => {
       live = false;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizing);
       near.disconnect();
       onScreen.disconnect();
       resize.disconnect();
