@@ -129,4 +129,32 @@ test.describe("follows.state", () => {
     );
     await expectAccessible(page);
   });
+
+  test("while the answer is on its way the buttons are disabled and say they're busy", async ({
+    page,
+    playwright,
+  }) => {
+    const event = await addEvent(playwright, { kind: "fly-in" });
+    await signedIn(page, "state-slow");
+    // The page asks for the visitor's state with a Server Action: hold its answer until told.
+    let answer = () => {};
+    const told = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/events/${event.slug}`, async (route) => {
+      if (route.request().method() === "POST") await told;
+      await route.fallback();
+    });
+
+    await page.goto(`/events/${event.slug}`);
+    const follow = page.getByRole("button", { name: "Follow", exact: true });
+    const group = page.locator('[data-slot="follow-buttons"]');
+    await expect(follow).toBeDisabled();
+    await expect(group).toHaveAttribute("aria-busy", "true");
+
+    // The accessibility check waits for the buttons: it returns once they can be used.
+    const checked = expectAccessible(page);
+    answer();
+    await checked;
+    await expect(follow).toBeEnabled();
+    await expect(group).toHaveAttribute("aria-busy", "false");
+  });
 });
