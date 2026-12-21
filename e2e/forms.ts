@@ -20,16 +20,17 @@ import { crewPage, FROM_APP } from "./people.ts";
 export type PlaywrightApi = PlaywrightWorkerArgs["playwright"];
 
 /**
- * A word of random letters that matches nothing on the site: no digits, so it never looks like a
- * phone number to the search (`looksPersonal`), and no street words.
+ * A made-up word that matches nothing on the site: no digits, so it never looks like a phone number
+ * to the search (`looksPersonal`), and only letters real words hardly use. Search corrects a word it
+ * doesn't know to a similar one it does, so random letters found something now and then: "skyprtpy"
+ * was read as "sky" (2026-12-21; about 1 in 250 eight-letter words did).
  */
 export function nonsense(length = 12): string {
-  let word = "";
-  while (word.length < length)
-    word += Math.random()
-      .toString(36)
-      .replace(/[^a-z]/g, "");
-  return word.slice(0, length);
+  const letters = "qxzj";
+  return Array.from(
+    crypto.getRandomValues(new Uint8Array(length)),
+    (byte) => letters[byte % letters.length],
+  ).join("");
 }
 
 /**
