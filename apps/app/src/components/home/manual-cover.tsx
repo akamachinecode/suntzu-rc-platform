@@ -28,19 +28,27 @@ const COLOURS: Record<Cover, string> = {
   airspace: "bg-lead text-foreground",
 };
 
-/** A guide, drawn as the cover of a kit's assembly manual: stapled spine, number, exploded view. */
+/**
+ * A guide, drawn as the cover of a kit's assembly manual: stapled spine, number, exploded view.
+ * The home shows it under a section title (h3); the guides page lists it straight under the
+ * page's h1 (h2), with the guide's summary.
+ */
 export function ManualCover({
   no,
   href,
   title,
   minutes,
   cover,
+  dek,
+  heading: Heading = "h3",
 }: {
   no: number;
   href: string;
   title: string;
   minutes: number;
   cover: Cover;
+  dek?: string;
+  heading?: "h2" | "h3";
 }) {
   return (
     <Link
@@ -76,7 +84,10 @@ export function ManualCover({
         </div>
       </div>
       <div className="mt-auto px-4 pb-5">
-        <h3 className="font-wide text-2xl leading-tight font-black text-balance">{title}</h3>
+        <Heading className="font-wide text-2xl leading-tight font-black text-balance">
+          {title}
+        </Heading>
+        {dek ? <p className="mt-3 text-pretty">{dek}</p> : null}
         <span className="mt-3 inline-block text-sm font-bold underline underline-offset-4 group-hover:decoration-2">
           Read the guide
         </span>
