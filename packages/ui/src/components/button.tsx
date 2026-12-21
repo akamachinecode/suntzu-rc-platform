@@ -15,8 +15,10 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
           "border-transparent shadow-none hover:translate-none hover:bg-muted hover:shadow-none aria-expanded:bg-muted",
+        // Red text on the panel (5.5:1), red with panel text on hover (5.5:1). The shadcn default, a 10% red
+        // tint behind red text, falls to 3.9:1 on the page's grey (axe on /me, "Delete my account").
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "border-destructive bg-panel text-destructive hover:bg-destructive hover:text-panel focus-visible:ring-destructive/20",
         link: "border-transparent text-foreground underline underline-offset-4 shadow-none hover:translate-none hover:shadow-none",
       },
       size: {
