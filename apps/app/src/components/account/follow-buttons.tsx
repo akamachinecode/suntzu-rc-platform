@@ -56,7 +56,9 @@ export function FollowButtons({
 
   const loading = state === undefined || pending;
   return (
-    <div className="flex flex-wrap gap-3">
+    // Busy while the buttons wait for an answer: screen readers know, and the accessibility checks
+    // wait for it (e2e/a11y-settle.ts).
+    <div aria-busy={loading} data-slot="follow-buttons" className="flex flex-wrap gap-3">
       <Button
         type="button"
         variant={state?.following ? "default" : "outline"}

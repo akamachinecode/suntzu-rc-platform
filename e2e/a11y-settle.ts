@@ -40,4 +40,20 @@ export async function settle(page: Page): Promise<void> {
     undefined,
     { timeout: 5000 },
   );
+  // "Follow" and "I'm going" are disabled (half-transparent) until the visitor's own state arrives,
+  // after the page has loaded, and then fade in. When it arrived after the CSS wait above, axe measured
+  // a frame of that fade (4.43:1 on an event's page, 2026-12-21). Wait until they aren't busy and are
+  // fully shown; if the answer never comes, after 5 seconds the page is checked as it is.
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('[data-slot="follow-buttons"]')).every(
+          (group) =>
+            group.getAttribute("aria-busy") !== "true" &&
+            Array.from(group.children).every((button) => getComputedStyle(button).opacity === "1"),
+        ),
+      undefined,
+      { timeout: 5000 },
+    )
+    .catch(() => undefined);
 }
