@@ -342,7 +342,6 @@
       "dot": "violet",
       "title": "Also in infra/",
       "items": [
-        "Email: Amazon SES (infra/email.tf)",
         "Scheduled jobs: EventBridge (infra/jobs.tf)",
         "Files: S3 (infra/storage.tf)"
       ]

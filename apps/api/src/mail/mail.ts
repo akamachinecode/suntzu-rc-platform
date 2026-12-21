@@ -36,7 +36,9 @@ export async function sendMail(mail: Mail): Promise<void> {
   ses ??= new SESv2Client({ region: env.AWS_REGION });
   await ses.send(
     new SendEmailCommand({
-      FromEmailAddress: env.MAIL_FROM,
+      // The stage's own address on its notifications subdomain, never the bare domain (env.ts makes
+      // sure it's set whenever SES sends). SES may send from that address only (infra/).
+      FromEmailAddress: `SunTzu RC <${env.EMAIL_SENDER}>`,
       Destination: { ToAddresses: [mail.to] },
       Content: {
         Simple: {

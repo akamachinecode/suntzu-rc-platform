@@ -1,5 +1,5 @@
 # What the API's code and its scheduled jobs may do in AWS, and nothing else: read and write the
-# engine's snapshots, send email from verified identities, and call Claude on Bedrock.
+# engine's snapshots, send email from the stage's own address, and call Claude on Bedrock.
 data "aws_iam_policy_document" "code" {
   statement {
     sid       = "Snapshots"
@@ -14,10 +14,18 @@ data "aws_iam_policy_document" "code" {
     resources = [aws_s3_bucket.snapshots.arn]
   }
 
+  # The jobs send email too (notify): from the stage's own notifications address only, as module.email
+  # lets the API's container do. Never from the bare domain or another stage's address.
   statement {
     sid       = "Email"
     actions   = ["ses:SendEmail"]
-    resources = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/*"]
+    resources = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/${module.email.domain}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = [module.email.address]
+    }
   }
 
   # The engine calls Claude through Bedrock's Mantle endpoint (@anthropic-ai/bedrock-sdk), which is
